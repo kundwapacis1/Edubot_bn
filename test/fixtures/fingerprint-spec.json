@@ -1,0 +1,4994 @@
+{
+ "note": "Phase 7 Task A (§16.17, §18.31): project fingerprint specifications PF1 and PF2 — test vectors generated from the client implementation (frontend/src/lib/combined/projectFingerprint.ts). The client suite (taskA-fingerprint-spec.test.ts) and the server suite (fingerprint-spec.spec.ts) recompute every value with their own implementation. Hash: FNV-1a 32 + djb2 32, 16 lowercase hex. PF1: canonical JSON of the run key (object keys sorted, arrays in order). PF2: PF1 with iot.project.topics as a set (each entry once, sorted by canonical text).",
+ "canonical": [
+  {
+   "name": "nested keys sorted, arrays kept, undefined left out",
+   "value": {
+    "b": 1,
+    "a": {
+     "d": [
+      2,
+      {
+       "y": 1,
+       "x": 2
+      }
+     ],
+     "c": null
+    }
+   },
+   "canonical": "{\"a\":{\"c\":null,\"d\":[2,{\"x\":2,\"y\":1}]},\"b\":1}"
+  },
+  {
+   "name": "numbers, strings with escapes, booleans",
+   "value": {
+    "z": 1.5,
+    "y": "a\"b\\c",
+    "x": true,
+    "w": -0.25,
+    "v": "ünï"
+   },
+   "canonical": "{\"v\":\"ünï\",\"w\":-0.25,\"x\":true,\"y\":\"a\\\"b\\\\c\",\"z\":1.5}"
+  },
+  {
+   "name": "empty containers",
+   "value": {
+    "a": [],
+    "b": {},
+    "c": [
+     []
+    ]
+   },
+   "canonical": "{\"a\":[],\"b\":{},\"c\":[[]]}"
+  },
+  {
+   "name": "top-level array of objects",
+   "value": [
+    {
+     "b": 2,
+     "a": 1
+    },
+    {
+     "a": 1
+    }
+   ],
+   "canonical": "[{\"a\":1,\"b\":2},{\"a\":1}]"
+  }
+ ],
+ "sets": [
+  {
+   "name": "reordered strings",
+   "list": [
+    "b",
+    "a",
+    "c"
+   ],
+   "canonical": "[\"a\",\"b\",\"c\"]"
+  },
+  {
+   "name": "duplicates written once",
+   "list": [
+    "a",
+    "b",
+    "a",
+    "a"
+   ],
+   "canonical": "[\"a\",\"b\"]"
+  },
+  {
+   "name": "empty",
+   "list": [],
+   "canonical": "[]"
+  },
+  {
+   "name": "single",
+   "list": [
+    "only"
+   ],
+   "canonical": "[\"only\"]"
+  },
+  {
+   "name": "mixed entries, by canonical text",
+   "list": [
+    2,
+    "a",
+    {
+     "y": 1,
+     "x": 2
+    },
+    null,
+    "a",
+    {
+     "x": 2,
+     "y": 1
+    }
+   ],
+   "canonical": "[\"a\",2,null,{\"x\":2,\"y\":1}]"
+  }
+ ],
+ "projects": [
+  {
+   "name": "WP7-9 fixture: keep goal with an AI gate",
+   "definition": {
+    "schemaVersion": 3,
+    "modules": [
+     "web",
+     "ai",
+     "iot"
+    ],
+    "connections": [],
+    "iot": {
+     "project": {
+      "version": 1,
+      "name": "IoT devices",
+      "devices": [
+       {
+        "id": "dev-mwvbz02s1",
+        "name": "Field board",
+        "kind": "microcontroller",
+        "connected": true,
+        "status": "online",
+        "sensors": [
+         {
+          "id": "sen-mwvbz02t2",
+          "type": "soil",
+          "value": 50
+         },
+         {
+          "id": "sen-mwvbz02u3",
+          "type": "temperature",
+          "value": 25
+         }
+        ],
+        "actuators": [
+         {
+          "id": "act-mwvbz02v4",
+          "type": "pump",
+          "state": {
+           "on": false,
+           "level": 100,
+           "angle": 90,
+           "tone": 0
+          }
+         }
+        ]
+       }
+      ],
+      "conditions": {
+       "temperature": 25,
+       "humidity": 55,
+       "light": 60,
+       "motion": false,
+       "distance": 120,
+       "soil": 50,
+       "gas": 80,
+       "water": 70,
+       "button": false
+      },
+      "mode": "manual",
+      "feedback": true,
+      "topics": []
+     },
+     "world": [
+      {
+       "id": "dry",
+       "type": "drift",
+       "condition": "soil",
+       "perSecond": -1,
+       "min": 0,
+       "zone": "field"
+      }
+     ]
+    },
+    "ai": {
+     "name": "Garden AI",
+     "dataset": {
+      "builtin": "garden"
+     },
+     "modelType": "decision-tree",
+     "inputs": {
+      "Soil Moisture": "soil",
+      "Temperature": "temperature"
+     }
+    },
+    "world": {
+     "zones": [
+      {
+       "id": "field",
+       "name": "Field",
+       "conditions": {
+        "soil": 66,
+        "temperature": 25
+       },
+       "devices": [
+        "dev-mwvbz02s1"
+       ]
+      }
+     ]
+    },
+    "controllers": [
+     {
+      "id": "keep-the-soil-moist",
+      "name": "Keep the soil moist",
+      "goal": {
+       "kind": "keep",
+       "sensor": "soil",
+       "min": 40,
+       "max": 60,
+       "direction": "raise",
+       "zone": "field"
+      },
+      "gate": {
+       "answer": "needs_water",
+       "minConfidence": 0.7
+      },
+      "act": [
+       {
+        "target": "iot",
+        "type": "iot.actuator.set",
+        "payload": {
+         "actuator": "pump",
+         "on": true
+        }
+       }
+      ],
+      "stop": [
+       {
+        "target": "iot",
+        "type": "iot.actuator.set",
+        "payload": {
+         "actuator": "pump",
+         "on": false
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "pf1": "5733f8024831a1d4",
+   "pf2": "5733f8024831a1d4",
+   "canonicalPf2": "{\"ai\":{\"dataset\":{\"builtin\":\"garden\"},\"inputs\":{\"Soil Moisture\":\"soil\",\"Temperature\":\"temperature\"},\"modelType\":\"decision-tree\",\"name\":\"Garden AI\"},\"connections\":[],\"controllers\":[{\"act\":[{\"payload\":{\"actuator\":\"pump\",\"on\":true},\"target\":\"iot\",\"type\":\"iot.actuator.set\"}],\"gate\":{\"answer\":\"needs_water\",\"minConfidence\":0.7},\"goal\":{\"direction\":\"raise\",\"kind\":\"keep\",\"max\":60,\"min\":40,\"sensor\":\"soil\",\"zone\":\"field\"},\"id\":\"keep-the-soil-moist\",\"name\":\"Keep the soil moist\",\"stop\":[{\"payload\":{\"actuator\":\"pump\",\"on\":false},\"target\":\"iot\",\"type\":\"iot.actuator.set\"}]}],\"iot\":{\"project\":{\"conditions\":{\"button\":false,\"distance\":120,\"gas\":80,\"humidity\":55,\"light\":60,\"motion\":false,\"soil\":50,\"temperature\":25,\"water\":70},\"devices\":[{\"actuators\":[{\"id\":\"act-mwvbz02v4\",\"state\":{\"angle\":90,\"level\":100,\"on\":false,\"tone\":0},\"type\":\"pump\"}],\"connected\":true,\"id\":\"dev-mwvbz02s1\",\"kind\":\"microcontroller\",\"name\":\"Field board\",\"sensors\":[{\"id\":\"sen-mwvbz02t2\",\"type\":\"soil\",\"value\":50},{\"id\":\"sen-mwvbz02u3\",\"type\":\"temperature\",\"value\":25}],\"status\":\"online\"}],\"feedback\":true,\"mode\":\"manual\",\"name\":\"IoT devices\",\"topics\":[],\"version\":1},\"world\":[{\"condition\":\"soil\",\"id\":\"dry\",\"min\":0,\"perSecond\":-1,\"type\":\"drift\",\"zone\":\"field\"}]},\"modules\":[\"web\",\"ai\",\"iot\"],\"world\":{\"zones\":[{\"conditions\":{\"soil\":66,\"temperature\":25},\"devices\":[\"dev-mwvbz02s1\"],\"id\":\"field\",\"name\":\"Field\"}]}}"
+  },
+  {
+   "name": "WP7-9 fixture: reach goal",
+   "definition": {
+    "schemaVersion": 3,
+    "modules": [
+     "web",
+     "robotics"
+    ],
+    "connections": [],
+    "robotics": {
+     "environment": "farm",
+     "driver": "simulation"
+    },
+    "controllers": [
+     {
+      "id": "go-to-the-barn",
+      "name": "Go to the Barn",
+      "goal": {
+       "kind": "reach",
+       "place": "Barn"
+      },
+      "act": []
+     }
+    ]
+   },
+   "pf1": "8ad7566f6fe5301f",
+   "pf2": "8ad7566f6fe5301f",
+   "canonicalPf2": "{\"connections\":[],\"controllers\":[{\"act\":[],\"goal\":{\"kind\":\"reach\",\"place\":\"Barn\"},\"id\":\"go-to-the-barn\",\"name\":\"Go to the Barn\"}],\"modules\":[\"web\",\"robotics\"],\"robotics\":{\"driver\":\"simulation\",\"environment\":\"farm\"}}"
+  },
+  {
+   "name": "WP7-9 fixture: sort goal",
+   "definition": {
+    "schemaVersion": 3,
+    "modules": [
+     "web",
+     "robotics"
+    ],
+    "connections": [],
+    "robotics": {
+     "environment": "sorting-room",
+     "driver": "simulation"
+    },
+    "controllers": [
+     {
+      "id": "sort-what-you-find",
+      "name": "Sort what you find",
+      "goal": {
+       "kind": "sort",
+       "items": [
+        "Object 1",
+        "Object 2",
+        "Object 3",
+        "Object 4",
+        "Object 5",
+        "Object 6",
+        "Object 7",
+        "Object 8",
+        "Object 9",
+        "Object 10"
+       ],
+       "bins": {
+        "Apple": "Fruit bin",
+        "Banana": "Fruit bin",
+        "Orange": "Fruit bin",
+        "Ball": "Toy bin",
+        "Box": "Parcel bin",
+        "Obstacle": "Hazard bin"
+       },
+       "minConfidence": 0.7
+      },
+      "act": []
+     }
+    ]
+   },
+   "pf1": "64c13e2c15bf8854",
+   "pf2": "64c13e2c15bf8854",
+   "canonicalPf2": "{\"connections\":[],\"controllers\":[{\"act\":[],\"goal\":{\"bins\":{\"Apple\":\"Fruit bin\",\"Ball\":\"Toy bin\",\"Banana\":\"Fruit bin\",\"Box\":\"Parcel bin\",\"Obstacle\":\"Hazard bin\",\"Orange\":\"Fruit bin\"},\"items\":[\"Object 1\",\"Object 2\",\"Object 3\",\"Object 4\",\"Object 5\",\"Object 6\",\"Object 7\",\"Object 8\",\"Object 9\",\"Object 10\"],\"kind\":\"sort\",\"minConfidence\":0.7},\"id\":\"sort-what-you-find\",\"name\":\"Sort what you find\"}],\"modules\":[\"web\",\"robotics\"],\"robotics\":{\"driver\":\"simulation\",\"environment\":\"sorting-room\"}}"
+  },
+  {
+   "name": "WP7-9 fixture: smart-garden",
+   "definition": {
+    "schemaVersion": 1,
+    "scenario": "smart-garden",
+    "modules": [
+     "iot",
+     "ai",
+     "web"
+    ],
+    "iot": {
+     "project": {
+      "version": 1,
+      "name": "Smart garden",
+      "devices": [
+       {
+        "id": "device-1",
+        "name": "Garden controller",
+        "kind": "microcontroller",
+        "sensors": [
+         {
+          "id": "device-1-soil",
+          "type": "soil",
+          "value": 70
+         },
+         {
+          "id": "device-1-temperature",
+          "type": "temperature",
+          "value": 26
+         },
+         {
+          "id": "device-1-light",
+          "type": "light",
+          "value": 65
+         }
+        ],
+        "actuators": [
+         {
+          "id": "device-1-pump",
+          "type": "pump",
+          "state": {
+           "on": false,
+           "level": 100,
+           "angle": 90,
+           "tone": 0
+          }
+         }
+        ],
+        "connected": true,
+        "status": "online"
+       }
+      ],
+      "conditions": {
+       "temperature": 26,
+       "humidity": 55,
+       "light": 65,
+       "motion": false,
+       "distance": 120,
+       "soil": 70,
+       "gas": 80,
+       "water": 70,
+       "button": false
+      },
+      "mode": "manual",
+      "feedback": true,
+      "topics": []
+     },
+     "world": [
+      {
+       "id": "soil-dries",
+       "type": "drift",
+       "condition": "soil",
+       "perSecond": -1,
+       "min": 0
+      }
+     ]
+    },
+    "ai": {
+     "name": "Garden watering AI",
+     "dataset": {
+      "builtin": "garden"
+     },
+     "modelType": "decision-tree",
+     "inputs": {
+      "Soil Moisture": "soil",
+      "Temperature": "temperature",
+      "Light": "light"
+     },
+     "labels": {
+      "needs_water": "needs water",
+      "ok": "all good"
+     }
+    },
+    "connections": [
+     {
+      "id": "water-when-dry",
+      "label": "When the AI says the garden needs water, turn the pump on",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": {
+       "field": "prediction",
+       "equals": "needs_water"
+      },
+      "to": {
+       "target": "iot",
+       "type": "iot.actuator.set",
+       "payload": {
+        "actuator": "pump",
+        "on": true
+       }
+      }
+     },
+     {
+      "id": "stop-when-wet",
+      "label": "When the AI says all is good and the soil is over 50%, turn the pump off",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": [
+       {
+        "field": "prediction",
+        "equals": "ok"
+       },
+       {
+        "field": "inputs.Soil Moisture",
+        "above": 50
+       }
+      ],
+      "to": {
+       "target": "iot",
+       "type": "iot.actuator.set",
+       "payload": {
+        "actuator": "pump",
+        "on": false
+       }
+      }
+     }
+    ],
+    "challenge": {
+     "id": "garden-waters-itself",
+     "title": "A garden that waters itself",
+     "goal": "Let the soil dry out and make the pump switch on by itself, then off again once the soil is wet.",
+     "criteria": [
+      {
+       "id": "ai-says-water",
+       "label": "The AI decides the garden needs water",
+       "kind": "event",
+       "type": "ai.prediction.completed",
+       "where": {
+        "prediction": "needs_water"
+       }
+      },
+      {
+       "id": "pump-on",
+       "label": "The pump turns on by itself",
+       "kind": "event",
+       "type": "iot.device.stateChanged",
+       "where": {
+        "device": "pump",
+        "on": true
+       },
+       "after": "ai-says-water"
+      },
+      {
+       "id": "pump-off",
+       "label": "The pump turns off again when the soil is wet",
+       "kind": "event",
+       "type": "iot.device.stateChanged",
+       "where": {
+        "device": "pump",
+        "on": false
+       },
+       "after": "pump-on"
+      },
+      {
+       "id": "pump-connected",
+       "label": "A connection switches the pump",
+       "kind": "connection",
+       "from": "ai.prediction.completed",
+       "to": "iot.actuator.set"
+      }
+     ],
+     "hints": [
+      {
+       "text": "Press Run, then drag the soil slider down to make the soil dry. Watch what the AI says."
+      },
+      {
+       "text": "Open Connections: one of them turns the pump on when the AI says “needs water”.",
+       "afterSeconds": 20
+      },
+      {
+       "text": "Keep the simulation running: the pump waters the soil, and when the soil is over 50% the other connection turns it off.",
+       "afterSeconds": 45
+      }
+     ]
+    },
+    "panel": {
+     "title": "Garden simulator",
+     "readouts": [
+      {
+       "id": "soil",
+       "label": "IoT soil sensor",
+       "source": {
+        "kind": "sensor",
+        "sensor": "soil"
+       }
+      },
+      {
+       "id": "temperature",
+       "label": "Temperature",
+       "source": {
+        "kind": "sensor",
+        "sensor": "temperature"
+       }
+      },
+      {
+       "id": "ai",
+       "label": "AI says",
+       "source": {
+        "kind": "prediction"
+       }
+      },
+      {
+       "id": "pump",
+       "label": "Pump",
+       "source": {
+        "kind": "actuator",
+        "device": "pump"
+       }
+      }
+     ],
+     "controls": [
+      {
+       "id": "soil-slider",
+       "label": "Dry ↔ wet soil",
+       "kind": "slider",
+       "condition": "soil",
+       "min": 0,
+       "max": 100
+      }
+     ],
+     "speeds": [
+      1,
+      5,
+      10
+     ]
+    }
+   },
+   "pf1": "6c3e6bacc3714af8",
+   "pf2": "6c3e6bacc3714af8",
+   "canonicalPf2": "{\"ai\":{\"dataset\":{\"builtin\":\"garden\"},\"inputs\":{\"Light\":\"light\",\"Soil Moisture\":\"soil\",\"Temperature\":\"temperature\"},\"labels\":{\"needs_water\":\"needs water\",\"ok\":\"all good\"},\"modelType\":\"decision-tree\",\"name\":\"Garden watering AI\"},\"challenge\":{\"criteria\":[{\"id\":\"ai-says-water\",\"kind\":\"event\",\"label\":\"The AI decides the garden needs water\",\"type\":\"ai.prediction.completed\",\"where\":{\"prediction\":\"needs_water\"}},{\"after\":\"ai-says-water\",\"id\":\"pump-on\",\"kind\":\"event\",\"label\":\"The pump turns on by itself\",\"type\":\"iot.device.stateChanged\",\"where\":{\"device\":\"pump\",\"on\":true}},{\"after\":\"pump-on\",\"id\":\"pump-off\",\"kind\":\"event\",\"label\":\"The pump turns off again when the soil is wet\",\"type\":\"iot.device.stateChanged\",\"where\":{\"device\":\"pump\",\"on\":false}},{\"from\":\"ai.prediction.completed\",\"id\":\"pump-connected\",\"kind\":\"connection\",\"label\":\"A connection switches the pump\",\"to\":\"iot.actuator.set\"}],\"goal\":\"Let the soil dry out and make the pump switch on by itself, then off again once the soil is wet.\",\"hints\":[{\"text\":\"Press Run, then drag the soil slider down to make the soil dry. Watch what the AI says.\"},{\"afterSeconds\":20,\"text\":\"Open Connections: one of them turns the pump on when the AI says “needs water”.\"},{\"afterSeconds\":45,\"text\":\"Keep the simulation running: the pump waters the soil, and when the soil is over 50% the other connection turns it off.\"}],\"id\":\"garden-waters-itself\",\"title\":\"A garden that waters itself\"},\"connections\":[{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"water-when-dry\",\"to\":{\"payload\":{\"actuator\":\"pump\",\"on\":true},\"target\":\"iot\",\"type\":\"iot.actuator.set\"},\"when\":{\"equals\":\"needs_water\",\"field\":\"prediction\"}},{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"stop-when-wet\",\"to\":{\"payload\":{\"actuator\":\"pump\",\"on\":false},\"target\":\"iot\",\"type\":\"iot.actuator.set\"},\"when\":[{\"equals\":\"ok\",\"field\":\"prediction\"},{\"above\":50,\"field\":\"inputs.Soil Moisture\"}]}],\"iot\":{\"project\":{\"conditions\":{\"button\":false,\"distance\":120,\"gas\":80,\"humidity\":55,\"light\":65,\"motion\":false,\"soil\":70,\"temperature\":26,\"water\":70},\"devices\":[{\"actuators\":[{\"id\":\"device-1-pump\",\"state\":{\"angle\":90,\"level\":100,\"on\":false,\"tone\":0},\"type\":\"pump\"}],\"connected\":true,\"id\":\"device-1\",\"kind\":\"microcontroller\",\"name\":\"Garden controller\",\"sensors\":[{\"id\":\"device-1-soil\",\"type\":\"soil\",\"value\":70},{\"id\":\"device-1-temperature\",\"type\":\"temperature\",\"value\":26},{\"id\":\"device-1-light\",\"type\":\"light\",\"value\":65}],\"status\":\"online\"}],\"feedback\":true,\"mode\":\"manual\",\"name\":\"Smart garden\",\"topics\":[],\"version\":1},\"world\":[{\"condition\":\"soil\",\"id\":\"soil-dries\",\"min\":0,\"perSecond\":-1,\"type\":\"drift\"}]},\"modules\":[\"iot\",\"ai\",\"web\"],\"panel\":{\"controls\":[{\"condition\":\"soil\",\"id\":\"soil-slider\",\"kind\":\"slider\",\"label\":\"Dry ↔ wet soil\",\"max\":100,\"min\":0}],\"readouts\":[{\"id\":\"soil\",\"label\":\"IoT soil sensor\",\"source\":{\"kind\":\"sensor\",\"sensor\":\"soil\"}},{\"id\":\"temperature\",\"label\":\"Temperature\",\"source\":{\"kind\":\"sensor\",\"sensor\":\"temperature\"}},{\"id\":\"ai\",\"label\":\"AI says\",\"source\":{\"kind\":\"prediction\"}},{\"id\":\"pump\",\"label\":\"Pump\",\"source\":{\"device\":\"pump\",\"kind\":\"actuator\"}}],\"speeds\":[1,5,10],\"title\":\"Garden simulator\"}}"
+  },
+  {
+   "name": "WP7-9 fixture: obstacle-avoider",
+   "definition": {
+    "schemaVersion": 1,
+    "scenario": "obstacle-avoider",
+    "modules": [
+     "robotics",
+     "ai",
+     "web"
+    ],
+    "robotics": {
+     "environment": "obstacle-course",
+     "start": {
+      "x": 150,
+      "y": 150,
+      "rotation": 90
+     },
+     "driver": "simulation"
+    },
+    "ai": {
+     "name": "Obstacle AI",
+     "dataset": {
+      "builtin": "obstacle"
+     },
+     "modelType": "decision-tree",
+     "inputs": {
+      "Distance": {
+       "source": "robotics",
+       "sensor": "distance"
+      }
+     },
+     "labels": {
+      "go": "keep going",
+      "turn": "turn away"
+     }
+    },
+    "connections": [
+     {
+      "id": "keep-going",
+      "label": "When the AI says the way is clear, drive forward",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": {
+       "field": "prediction",
+       "equals": "go"
+      },
+      "to": {
+       "target": "robotics",
+       "type": "robot.move",
+       "payload": {
+        "direction": "forward",
+        "speed": 50
+       }
+      }
+     },
+     {
+      "id": "turn-away",
+      "label": "When the AI says something is too close, turn right",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": {
+       "field": "prediction",
+       "equals": "turn"
+      },
+      "to": {
+       "target": "robotics",
+       "type": "robot.turn",
+       "payload": {
+        "direction": "right",
+        "speed": 40
+       }
+      }
+     },
+     {
+      "id": "bump-reflex",
+      "label": "When the robot bumps into something, turn right a quarter turn",
+      "from": {
+       "type": "robot.obstacle.detected"
+      },
+      "when": {
+       "field": "collided",
+       "equals": true
+      },
+      "to": {
+       "target": "robotics",
+       "type": "robot.turn",
+       "payload": {
+        "direction": "right",
+        "speed": 40,
+        "angle": 90
+       }
+      }
+     }
+    ],
+    "challenge": {
+     "id": "drive-without-crashing",
+     "title": "Drive around without crashing",
+     "goal": "Make the robot drive 5 metres around the arena, turning away from things on its own.",
+     "criteria": [
+      {
+       "id": "ai-turns",
+       "label": "The AI decides to turn away from something",
+       "kind": "event",
+       "type": "ai.prediction.completed",
+       "where": {
+        "prediction": "turn"
+       }
+      },
+      {
+       "id": "robot-turns",
+       "label": "The robot turns by itself",
+       "kind": "event",
+       "type": "robot.state.changed",
+       "where": {
+        "state": "turning"
+       },
+       "after": "ai-turns"
+      },
+      {
+       "id": "distance",
+       "label": "The robot drives 5 metres (500 cm)",
+       "kind": "state",
+       "path": "robot.travelled",
+       "above": 500
+      }
+     ],
+     "hints": [
+      {
+       "text": "Press Run and watch the distance and the AI answer as the robot comes close to a box."
+      },
+      {
+       "text": "Open Connections: what does the robot do when the AI says “turn away”?",
+       "afterSeconds": 20
+      },
+      {
+       "text": "The robot only looks straight ahead, so it can still clip a corner while turning. That is why the bump reflex is there: look at what it does.",
+       "afterSeconds": 45
+      }
+     ]
+    },
+    "panel": {
+     "title": "Robot simulator",
+     "readouts": [
+      {
+       "id": "distance",
+       "label": "Ultrasonic distance",
+       "source": {
+        "kind": "robot",
+        "field": "distance"
+       }
+      },
+      {
+       "id": "ai",
+       "label": "AI says",
+       "source": {
+        "kind": "prediction"
+       }
+      },
+      {
+       "id": "state",
+       "label": "Robot",
+       "source": {
+        "kind": "robot",
+        "field": "state"
+       }
+      }
+     ],
+     "controls": [],
+     "speeds": [
+      1,
+      5,
+      10
+     ],
+     "views": [
+      "robot-map"
+     ]
+    }
+   },
+   "pf1": "e323adf51ca3c0c1",
+   "pf2": "e323adf51ca3c0c1",
+   "canonicalPf2": "{\"ai\":{\"dataset\":{\"builtin\":\"obstacle\"},\"inputs\":{\"Distance\":{\"sensor\":\"distance\",\"source\":\"robotics\"}},\"labels\":{\"go\":\"keep going\",\"turn\":\"turn away\"},\"modelType\":\"decision-tree\",\"name\":\"Obstacle AI\"},\"challenge\":{\"criteria\":[{\"id\":\"ai-turns\",\"kind\":\"event\",\"label\":\"The AI decides to turn away from something\",\"type\":\"ai.prediction.completed\",\"where\":{\"prediction\":\"turn\"}},{\"after\":\"ai-turns\",\"id\":\"robot-turns\",\"kind\":\"event\",\"label\":\"The robot turns by itself\",\"type\":\"robot.state.changed\",\"where\":{\"state\":\"turning\"}},{\"above\":500,\"id\":\"distance\",\"kind\":\"state\",\"label\":\"The robot drives 5 metres (500 cm)\",\"path\":\"robot.travelled\"}],\"goal\":\"Make the robot drive 5 metres around the arena, turning away from things on its own.\",\"hints\":[{\"text\":\"Press Run and watch the distance and the AI answer as the robot comes close to a box.\"},{\"afterSeconds\":20,\"text\":\"Open Connections: what does the robot do when the AI says “turn away”?\"},{\"afterSeconds\":45,\"text\":\"The robot only looks straight ahead, so it can still clip a corner while turning. That is why the bump reflex is there: look at what it does.\"}],\"id\":\"drive-without-crashing\",\"title\":\"Drive around without crashing\"},\"connections\":[{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"keep-going\",\"to\":{\"payload\":{\"direction\":\"forward\",\"speed\":50},\"target\":\"robotics\",\"type\":\"robot.move\"},\"when\":{\"equals\":\"go\",\"field\":\"prediction\"}},{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"turn-away\",\"to\":{\"payload\":{\"direction\":\"right\",\"speed\":40},\"target\":\"robotics\",\"type\":\"robot.turn\"},\"when\":{\"equals\":\"turn\",\"field\":\"prediction\"}},{\"from\":{\"type\":\"robot.obstacle.detected\"},\"id\":\"bump-reflex\",\"to\":{\"payload\":{\"angle\":90,\"direction\":\"right\",\"speed\":40},\"target\":\"robotics\",\"type\":\"robot.turn\"},\"when\":{\"equals\":true,\"field\":\"collided\"}}],\"modules\":[\"robotics\",\"ai\",\"web\"],\"panel\":{\"controls\":[],\"readouts\":[{\"id\":\"distance\",\"label\":\"Ultrasonic distance\",\"source\":{\"field\":\"distance\",\"kind\":\"robot\"}},{\"id\":\"ai\",\"label\":\"AI says\",\"source\":{\"kind\":\"prediction\"}},{\"id\":\"state\",\"label\":\"Robot\",\"source\":{\"field\":\"state\",\"kind\":\"robot\"}}],\"speeds\":[1,5,10],\"title\":\"Robot simulator\",\"views\":[\"robot-map\"]},\"robotics\":{\"driver\":\"simulation\",\"environment\":\"obstacle-course\",\"start\":{\"rotation\":90,\"x\":150,\"y\":150}}}"
+  },
+  {
+   "name": "WP7-9 fixture: smart-garden-guardian",
+   "definition": {
+    "schemaVersion": 1,
+    "scenario": "smart-garden-guardian",
+    "brief": {
+     "description": "A garden that looks after itself. Sensors measure the soil, an AI decides whether the plants need water, a pump waters them and a robot goes out to check on them.",
+     "objectives": [
+      "Measure soil moisture, temperature and light with IoT sensors",
+      "Train an AI to tell when the plants need water",
+      "Switch the pump on and off automatically",
+      "Send the garden robot out when the plants are thirsty"
+     ],
+     "category": "environment"
+    },
+    "modules": [
+     "iot",
+     "ai",
+     "robotics",
+     "web"
+    ],
+    "iot": {
+     "project": {
+      "version": 1,
+      "name": "Smart garden",
+      "devices": [
+       {
+        "id": "device-1",
+        "name": "Garden controller",
+        "kind": "microcontroller",
+        "sensors": [
+         {
+          "id": "device-1-soil",
+          "type": "soil",
+          "value": 70
+         },
+         {
+          "id": "device-1-temperature",
+          "type": "temperature",
+          "value": 26
+         },
+         {
+          "id": "device-1-light",
+          "type": "light",
+          "value": 65
+         }
+        ],
+        "actuators": [
+         {
+          "id": "device-1-pump",
+          "type": "pump",
+          "state": {
+           "on": false,
+           "level": 100,
+           "angle": 90,
+           "tone": 0
+          }
+         }
+        ],
+        "connected": true,
+        "status": "online"
+       }
+      ],
+      "conditions": {
+       "temperature": 26,
+       "humidity": 55,
+       "light": 65,
+       "motion": false,
+       "distance": 120,
+       "soil": 70,
+       "gas": 80,
+       "water": 70,
+       "button": false
+      },
+      "mode": "manual",
+      "feedback": true,
+      "topics": []
+     },
+     "world": [
+      {
+       "id": "soil-dries",
+       "type": "drift",
+       "condition": "soil",
+       "perSecond": -1.5,
+       "min": 0
+      }
+     ]
+    },
+    "ai": {
+     "name": "Plant condition AI",
+     "dataset": {
+      "builtin": "garden"
+     },
+     "modelType": "decision-tree",
+     "inputs": {
+      "Soil Moisture": "soil",
+      "Temperature": "temperature",
+      "Light": "light"
+     },
+     "labels": {
+      "needs_water": "needs water",
+      "ok": "all good"
+     }
+    },
+    "robotics": {
+     "environment": "farm",
+     "start": {
+      "x": 330,
+      "y": 290,
+      "rotation": 270
+     },
+     "driver": "simulation"
+    },
+    "connections": [
+     {
+      "id": "pump-on-when-dry",
+      "label": "When the AI says the plants need water, turn the pump on",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": {
+       "field": "prediction",
+       "equals": "needs_water"
+      },
+      "to": {
+       "target": "iot",
+       "type": "iot.actuator.set",
+       "payload": {
+        "actuator": "pump",
+        "on": true
+       }
+      }
+     },
+     {
+      "id": "robot-goes-to-plants",
+      "label": "When the AI says the plants need water, send the garden robot out to them",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": {
+       "field": "prediction",
+       "equals": "needs_water"
+      },
+      "to": {
+       "target": "robotics",
+       "type": "robot.move",
+       "payload": {
+        "direction": "forward",
+        "speed": 40
+       }
+      }
+     },
+     {
+      "id": "pump-off-when-wet",
+      "label": "When the AI says all is good and the soil is over 50%, turn the pump off",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": [
+       {
+        "field": "prediction",
+        "equals": "ok"
+       },
+       {
+        "field": "inputs.Soil Moisture",
+        "above": 50
+       }
+      ],
+      "to": {
+       "target": "iot",
+       "type": "iot.actuator.set",
+       "payload": {
+        "actuator": "pump",
+        "on": false
+       }
+      }
+     },
+     {
+      "id": "robot-rests-when-wet",
+      "label": "When the AI says all is good and the soil is over 50%, the robot stops",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": [
+       {
+        "field": "prediction",
+        "equals": "ok"
+       },
+       {
+        "field": "inputs.Soil Moisture",
+        "above": 50
+       }
+      ],
+      "to": {
+       "target": "robotics",
+       "type": "robot.stop"
+      }
+     },
+     {
+      "id": "bump-reflex",
+      "label": "When the robot bumps into something, turn right a quarter turn",
+      "from": {
+       "type": "robot.obstacle.detected"
+      },
+      "when": {
+       "field": "collided",
+       "equals": true
+      },
+      "to": {
+       "target": "robotics",
+       "type": "robot.turn",
+       "payload": {
+        "direction": "right",
+        "speed": 40,
+        "angle": 90
+       }
+      }
+     }
+    ],
+    "challenge": {
+     "id": "garden-guardian",
+     "title": "Guard the garden",
+     "goal": "Let the soil dry out: the AI must notice, the pump must water, the robot must go out to the plants, and everything must rest again once the soil is wet.",
+     "criteria": [
+      {
+       "id": "ai-says-water",
+       "label": "The AI decides the plants need water",
+       "kind": "event",
+       "type": "ai.prediction.completed",
+       "where": {
+        "prediction": "needs_water"
+       }
+      },
+      {
+       "id": "pump-on",
+       "label": "The pump turns on by itself",
+       "kind": "event",
+       "type": "iot.device.stateChanged",
+       "where": {
+        "device": "pump",
+        "on": true
+       },
+       "after": "ai-says-water"
+      },
+      {
+       "id": "robot-goes",
+       "label": "The garden robot drives out by itself",
+       "kind": "event",
+       "type": "robot.state.changed",
+       "where": {
+        "state": "moving"
+       },
+       "after": "ai-says-water"
+      },
+      {
+       "id": "pump-off",
+       "label": "The pump turns off again when the soil is wet",
+       "kind": "event",
+       "type": "iot.device.stateChanged",
+       "where": {
+        "device": "pump",
+        "on": false
+       },
+       "after": "pump-on"
+      },
+      {
+       "id": "robot-connected",
+       "label": "A connection sends the robot",
+       "kind": "connection",
+       "from": "ai.prediction.completed",
+       "to": "robot.move"
+      }
+     ],
+     "hints": [
+      {
+       "text": "Press Run, then drag the soil slider down to make the soil dry. Watch the AI answer, the pump and the robot map."
+      },
+      {
+       "text": "Open Connections: two connections listen for “needs water” — one for the pump, one for the robot.",
+       "afterSeconds": 20
+      },
+      {
+       "text": "Keep it running at a faster speed: the pump waters the soil, and once it is over 50% the pump and the robot stop.",
+       "afterSeconds": 45
+      }
+     ]
+    },
+    "panel": {
+     "title": "Garden Guardian",
+     "readouts": [
+      {
+       "id": "soil",
+       "label": "IoT soil sensor",
+       "source": {
+        "kind": "sensor",
+        "sensor": "soil"
+       }
+      },
+      {
+       "id": "temperature",
+       "label": "Temperature",
+       "source": {
+        "kind": "sensor",
+        "sensor": "temperature"
+       }
+      },
+      {
+       "id": "light",
+       "label": "Light",
+       "source": {
+        "kind": "sensor",
+        "sensor": "light"
+       }
+      },
+      {
+       "id": "ai",
+       "label": "AI says",
+       "source": {
+        "kind": "prediction"
+       }
+      },
+      {
+       "id": "pump",
+       "label": "Pump",
+       "source": {
+        "kind": "actuator",
+        "device": "pump"
+       }
+      },
+      {
+       "id": "robot",
+       "label": "Garden robot",
+       "source": {
+        "kind": "robot",
+        "field": "state"
+       }
+      }
+     ],
+     "controls": [
+      {
+       "id": "soil-slider",
+       "label": "Dry ↔ wet soil",
+       "kind": "slider",
+       "condition": "soil",
+       "min": 0,
+       "max": 100
+      }
+     ],
+     "speeds": [
+      1,
+      5,
+      10
+     ],
+     "views": [
+      "robot-map"
+     ]
+    }
+   },
+   "pf1": "c75bafcac3e45d32",
+   "pf2": "c75bafcac3e45d32",
+   "canonicalPf2": "{\"ai\":{\"dataset\":{\"builtin\":\"garden\"},\"inputs\":{\"Light\":\"light\",\"Soil Moisture\":\"soil\",\"Temperature\":\"temperature\"},\"labels\":{\"needs_water\":\"needs water\",\"ok\":\"all good\"},\"modelType\":\"decision-tree\",\"name\":\"Plant condition AI\"},\"challenge\":{\"criteria\":[{\"id\":\"ai-says-water\",\"kind\":\"event\",\"label\":\"The AI decides the plants need water\",\"type\":\"ai.prediction.completed\",\"where\":{\"prediction\":\"needs_water\"}},{\"after\":\"ai-says-water\",\"id\":\"pump-on\",\"kind\":\"event\",\"label\":\"The pump turns on by itself\",\"type\":\"iot.device.stateChanged\",\"where\":{\"device\":\"pump\",\"on\":true}},{\"after\":\"ai-says-water\",\"id\":\"robot-goes\",\"kind\":\"event\",\"label\":\"The garden robot drives out by itself\",\"type\":\"robot.state.changed\",\"where\":{\"state\":\"moving\"}},{\"after\":\"pump-on\",\"id\":\"pump-off\",\"kind\":\"event\",\"label\":\"The pump turns off again when the soil is wet\",\"type\":\"iot.device.stateChanged\",\"where\":{\"device\":\"pump\",\"on\":false}},{\"from\":\"ai.prediction.completed\",\"id\":\"robot-connected\",\"kind\":\"connection\",\"label\":\"A connection sends the robot\",\"to\":\"robot.move\"}],\"goal\":\"Let the soil dry out: the AI must notice, the pump must water, the robot must go out to the plants, and everything must rest again once the soil is wet.\",\"hints\":[{\"text\":\"Press Run, then drag the soil slider down to make the soil dry. Watch the AI answer, the pump and the robot map.\"},{\"afterSeconds\":20,\"text\":\"Open Connections: two connections listen for “needs water” — one for the pump, one for the robot.\"},{\"afterSeconds\":45,\"text\":\"Keep it running at a faster speed: the pump waters the soil, and once it is over 50% the pump and the robot stop.\"}],\"id\":\"garden-guardian\",\"title\":\"Guard the garden\"},\"connections\":[{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"pump-on-when-dry\",\"to\":{\"payload\":{\"actuator\":\"pump\",\"on\":true},\"target\":\"iot\",\"type\":\"iot.actuator.set\"},\"when\":{\"equals\":\"needs_water\",\"field\":\"prediction\"}},{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"robot-goes-to-plants\",\"to\":{\"payload\":{\"direction\":\"forward\",\"speed\":40},\"target\":\"robotics\",\"type\":\"robot.move\"},\"when\":{\"equals\":\"needs_water\",\"field\":\"prediction\"}},{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"pump-off-when-wet\",\"to\":{\"payload\":{\"actuator\":\"pump\",\"on\":false},\"target\":\"iot\",\"type\":\"iot.actuator.set\"},\"when\":[{\"equals\":\"ok\",\"field\":\"prediction\"},{\"above\":50,\"field\":\"inputs.Soil Moisture\"}]},{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"robot-rests-when-wet\",\"to\":{\"target\":\"robotics\",\"type\":\"robot.stop\"},\"when\":[{\"equals\":\"ok\",\"field\":\"prediction\"},{\"above\":50,\"field\":\"inputs.Soil Moisture\"}]},{\"from\":{\"type\":\"robot.obstacle.detected\"},\"id\":\"bump-reflex\",\"to\":{\"payload\":{\"angle\":90,\"direction\":\"right\",\"speed\":40},\"target\":\"robotics\",\"type\":\"robot.turn\"},\"when\":{\"equals\":true,\"field\":\"collided\"}}],\"iot\":{\"project\":{\"conditions\":{\"button\":false,\"distance\":120,\"gas\":80,\"humidity\":55,\"light\":65,\"motion\":false,\"soil\":70,\"temperature\":26,\"water\":70},\"devices\":[{\"actuators\":[{\"id\":\"device-1-pump\",\"state\":{\"angle\":90,\"level\":100,\"on\":false,\"tone\":0},\"type\":\"pump\"}],\"connected\":true,\"id\":\"device-1\",\"kind\":\"microcontroller\",\"name\":\"Garden controller\",\"sensors\":[{\"id\":\"device-1-soil\",\"type\":\"soil\",\"value\":70},{\"id\":\"device-1-temperature\",\"type\":\"temperature\",\"value\":26},{\"id\":\"device-1-light\",\"type\":\"light\",\"value\":65}],\"status\":\"online\"}],\"feedback\":true,\"mode\":\"manual\",\"name\":\"Smart garden\",\"topics\":[],\"version\":1},\"world\":[{\"condition\":\"soil\",\"id\":\"soil-dries\",\"min\":0,\"perSecond\":-1.5,\"type\":\"drift\"}]},\"modules\":[\"iot\",\"ai\",\"robotics\",\"web\"],\"panel\":{\"controls\":[{\"condition\":\"soil\",\"id\":\"soil-slider\",\"kind\":\"slider\",\"label\":\"Dry ↔ wet soil\",\"max\":100,\"min\":0}],\"readouts\":[{\"id\":\"soil\",\"label\":\"IoT soil sensor\",\"source\":{\"kind\":\"sensor\",\"sensor\":\"soil\"}},{\"id\":\"temperature\",\"label\":\"Temperature\",\"source\":{\"kind\":\"sensor\",\"sensor\":\"temperature\"}},{\"id\":\"light\",\"label\":\"Light\",\"source\":{\"kind\":\"sensor\",\"sensor\":\"light\"}},{\"id\":\"ai\",\"label\":\"AI says\",\"source\":{\"kind\":\"prediction\"}},{\"id\":\"pump\",\"label\":\"Pump\",\"source\":{\"device\":\"pump\",\"kind\":\"actuator\"}},{\"id\":\"robot\",\"label\":\"Garden robot\",\"source\":{\"field\":\"state\",\"kind\":\"robot\"}}],\"speeds\":[1,5,10],\"title\":\"Garden Guardian\",\"views\":[\"robot-map\"]},\"robotics\":{\"driver\":\"simulation\",\"environment\":\"farm\",\"start\":{\"rotation\":270,\"x\":330,\"y\":290}}}"
+  },
+  {
+   "name": "topics a, b",
+   "definition": {
+    "schemaVersion": 1,
+    "scenario": "smart-garden-guardian",
+    "brief": {
+     "description": "A garden that looks after itself. Sensors measure the soil, an AI decides whether the plants need water, a pump waters them and a robot goes out to check on them.",
+     "objectives": [
+      "Measure soil moisture, temperature and light with IoT sensors",
+      "Train an AI to tell when the plants need water",
+      "Switch the pump on and off automatically",
+      "Send the garden robot out when the plants are thirsty"
+     ],
+     "category": "environment"
+    },
+    "modules": [
+     "iot",
+     "ai",
+     "robotics",
+     "web"
+    ],
+    "iot": {
+     "project": {
+      "version": 1,
+      "name": "Smart garden",
+      "devices": [
+       {
+        "id": "device-1",
+        "name": "Garden controller",
+        "kind": "microcontroller",
+        "sensors": [
+         {
+          "id": "device-1-soil",
+          "type": "soil",
+          "value": 70
+         },
+         {
+          "id": "device-1-temperature",
+          "type": "temperature",
+          "value": 26
+         },
+         {
+          "id": "device-1-light",
+          "type": "light",
+          "value": 65
+         }
+        ],
+        "actuators": [
+         {
+          "id": "device-1-pump",
+          "type": "pump",
+          "state": {
+           "on": false,
+           "level": 100,
+           "angle": 90,
+           "tone": 0
+          }
+         }
+        ],
+        "connected": true,
+        "status": "online"
+       }
+      ],
+      "conditions": {
+       "temperature": 26,
+       "humidity": 55,
+       "light": 65,
+       "motion": false,
+       "distance": 120,
+       "soil": 70,
+       "gas": 80,
+       "water": 70,
+       "button": false
+      },
+      "mode": "manual",
+      "feedback": true,
+      "topics": [
+       "a",
+       "b"
+      ]
+     },
+     "world": [
+      {
+       "id": "soil-dries",
+       "type": "drift",
+       "condition": "soil",
+       "perSecond": -1.5,
+       "min": 0
+      }
+     ]
+    },
+    "ai": {
+     "name": "Plant condition AI",
+     "dataset": {
+      "builtin": "garden"
+     },
+     "modelType": "decision-tree",
+     "inputs": {
+      "Soil Moisture": "soil",
+      "Temperature": "temperature",
+      "Light": "light"
+     },
+     "labels": {
+      "needs_water": "needs water",
+      "ok": "all good"
+     }
+    },
+    "robotics": {
+     "environment": "farm",
+     "start": {
+      "x": 330,
+      "y": 290,
+      "rotation": 270
+     },
+     "driver": "simulation"
+    },
+    "connections": [
+     {
+      "id": "pump-on-when-dry",
+      "label": "When the AI says the plants need water, turn the pump on",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": {
+       "field": "prediction",
+       "equals": "needs_water"
+      },
+      "to": {
+       "target": "iot",
+       "type": "iot.actuator.set",
+       "payload": {
+        "actuator": "pump",
+        "on": true
+       }
+      }
+     },
+     {
+      "id": "robot-goes-to-plants",
+      "label": "When the AI says the plants need water, send the garden robot out to them",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": {
+       "field": "prediction",
+       "equals": "needs_water"
+      },
+      "to": {
+       "target": "robotics",
+       "type": "robot.move",
+       "payload": {
+        "direction": "forward",
+        "speed": 40
+       }
+      }
+     },
+     {
+      "id": "pump-off-when-wet",
+      "label": "When the AI says all is good and the soil is over 50%, turn the pump off",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": [
+       {
+        "field": "prediction",
+        "equals": "ok"
+       },
+       {
+        "field": "inputs.Soil Moisture",
+        "above": 50
+       }
+      ],
+      "to": {
+       "target": "iot",
+       "type": "iot.actuator.set",
+       "payload": {
+        "actuator": "pump",
+        "on": false
+       }
+      }
+     },
+     {
+      "id": "robot-rests-when-wet",
+      "label": "When the AI says all is good and the soil is over 50%, the robot stops",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": [
+       {
+        "field": "prediction",
+        "equals": "ok"
+       },
+       {
+        "field": "inputs.Soil Moisture",
+        "above": 50
+       }
+      ],
+      "to": {
+       "target": "robotics",
+       "type": "robot.stop"
+      }
+     },
+     {
+      "id": "bump-reflex",
+      "label": "When the robot bumps into something, turn right a quarter turn",
+      "from": {
+       "type": "robot.obstacle.detected"
+      },
+      "when": {
+       "field": "collided",
+       "equals": true
+      },
+      "to": {
+       "target": "robotics",
+       "type": "robot.turn",
+       "payload": {
+        "direction": "right",
+        "speed": 40,
+        "angle": 90
+       }
+      }
+     }
+    ],
+    "challenge": {
+     "id": "garden-guardian",
+     "title": "Guard the garden",
+     "goal": "Let the soil dry out: the AI must notice, the pump must water, the robot must go out to the plants, and everything must rest again once the soil is wet.",
+     "criteria": [
+      {
+       "id": "ai-says-water",
+       "label": "The AI decides the plants need water",
+       "kind": "event",
+       "type": "ai.prediction.completed",
+       "where": {
+        "prediction": "needs_water"
+       }
+      },
+      {
+       "id": "pump-on",
+       "label": "The pump turns on by itself",
+       "kind": "event",
+       "type": "iot.device.stateChanged",
+       "where": {
+        "device": "pump",
+        "on": true
+       },
+       "after": "ai-says-water"
+      },
+      {
+       "id": "robot-goes",
+       "label": "The garden robot drives out by itself",
+       "kind": "event",
+       "type": "robot.state.changed",
+       "where": {
+        "state": "moving"
+       },
+       "after": "ai-says-water"
+      },
+      {
+       "id": "pump-off",
+       "label": "The pump turns off again when the soil is wet",
+       "kind": "event",
+       "type": "iot.device.stateChanged",
+       "where": {
+        "device": "pump",
+        "on": false
+       },
+       "after": "pump-on"
+      },
+      {
+       "id": "robot-connected",
+       "label": "A connection sends the robot",
+       "kind": "connection",
+       "from": "ai.prediction.completed",
+       "to": "robot.move"
+      }
+     ],
+     "hints": [
+      {
+       "text": "Press Run, then drag the soil slider down to make the soil dry. Watch the AI answer, the pump and the robot map."
+      },
+      {
+       "text": "Open Connections: two connections listen for “needs water” — one for the pump, one for the robot.",
+       "afterSeconds": 20
+      },
+      {
+       "text": "Keep it running at a faster speed: the pump waters the soil, and once it is over 50% the pump and the robot stop.",
+       "afterSeconds": 45
+      }
+     ]
+    },
+    "panel": {
+     "title": "Garden Guardian",
+     "readouts": [
+      {
+       "id": "soil",
+       "label": "IoT soil sensor",
+       "source": {
+        "kind": "sensor",
+        "sensor": "soil"
+       }
+      },
+      {
+       "id": "temperature",
+       "label": "Temperature",
+       "source": {
+        "kind": "sensor",
+        "sensor": "temperature"
+       }
+      },
+      {
+       "id": "light",
+       "label": "Light",
+       "source": {
+        "kind": "sensor",
+        "sensor": "light"
+       }
+      },
+      {
+       "id": "ai",
+       "label": "AI says",
+       "source": {
+        "kind": "prediction"
+       }
+      },
+      {
+       "id": "pump",
+       "label": "Pump",
+       "source": {
+        "kind": "actuator",
+        "device": "pump"
+       }
+      },
+      {
+       "id": "robot",
+       "label": "Garden robot",
+       "source": {
+        "kind": "robot",
+        "field": "state"
+       }
+      }
+     ],
+     "controls": [
+      {
+       "id": "soil-slider",
+       "label": "Dry ↔ wet soil",
+       "kind": "slider",
+       "condition": "soil",
+       "min": 0,
+       "max": 100
+      }
+     ],
+     "speeds": [
+      1,
+      5,
+      10
+     ],
+     "views": [
+      "robot-map"
+     ]
+    }
+   },
+   "pf1": "50e718cbf2b1201d",
+   "pf2": "50e718cbf2b1201d",
+   "canonicalPf2": "{\"ai\":{\"dataset\":{\"builtin\":\"garden\"},\"inputs\":{\"Light\":\"light\",\"Soil Moisture\":\"soil\",\"Temperature\":\"temperature\"},\"labels\":{\"needs_water\":\"needs water\",\"ok\":\"all good\"},\"modelType\":\"decision-tree\",\"name\":\"Plant condition AI\"},\"challenge\":{\"criteria\":[{\"id\":\"ai-says-water\",\"kind\":\"event\",\"label\":\"The AI decides the plants need water\",\"type\":\"ai.prediction.completed\",\"where\":{\"prediction\":\"needs_water\"}},{\"after\":\"ai-says-water\",\"id\":\"pump-on\",\"kind\":\"event\",\"label\":\"The pump turns on by itself\",\"type\":\"iot.device.stateChanged\",\"where\":{\"device\":\"pump\",\"on\":true}},{\"after\":\"ai-says-water\",\"id\":\"robot-goes\",\"kind\":\"event\",\"label\":\"The garden robot drives out by itself\",\"type\":\"robot.state.changed\",\"where\":{\"state\":\"moving\"}},{\"after\":\"pump-on\",\"id\":\"pump-off\",\"kind\":\"event\",\"label\":\"The pump turns off again when the soil is wet\",\"type\":\"iot.device.stateChanged\",\"where\":{\"device\":\"pump\",\"on\":false}},{\"from\":\"ai.prediction.completed\",\"id\":\"robot-connected\",\"kind\":\"connection\",\"label\":\"A connection sends the robot\",\"to\":\"robot.move\"}],\"goal\":\"Let the soil dry out: the AI must notice, the pump must water, the robot must go out to the plants, and everything must rest again once the soil is wet.\",\"hints\":[{\"text\":\"Press Run, then drag the soil slider down to make the soil dry. Watch the AI answer, the pump and the robot map.\"},{\"afterSeconds\":20,\"text\":\"Open Connections: two connections listen for “needs water” — one for the pump, one for the robot.\"},{\"afterSeconds\":45,\"text\":\"Keep it running at a faster speed: the pump waters the soil, and once it is over 50% the pump and the robot stop.\"}],\"id\":\"garden-guardian\",\"title\":\"Guard the garden\"},\"connections\":[{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"pump-on-when-dry\",\"to\":{\"payload\":{\"actuator\":\"pump\",\"on\":true},\"target\":\"iot\",\"type\":\"iot.actuator.set\"},\"when\":{\"equals\":\"needs_water\",\"field\":\"prediction\"}},{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"robot-goes-to-plants\",\"to\":{\"payload\":{\"direction\":\"forward\",\"speed\":40},\"target\":\"robotics\",\"type\":\"robot.move\"},\"when\":{\"equals\":\"needs_water\",\"field\":\"prediction\"}},{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"pump-off-when-wet\",\"to\":{\"payload\":{\"actuator\":\"pump\",\"on\":false},\"target\":\"iot\",\"type\":\"iot.actuator.set\"},\"when\":[{\"equals\":\"ok\",\"field\":\"prediction\"},{\"above\":50,\"field\":\"inputs.Soil Moisture\"}]},{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"robot-rests-when-wet\",\"to\":{\"target\":\"robotics\",\"type\":\"robot.stop\"},\"when\":[{\"equals\":\"ok\",\"field\":\"prediction\"},{\"above\":50,\"field\":\"inputs.Soil Moisture\"}]},{\"from\":{\"type\":\"robot.obstacle.detected\"},\"id\":\"bump-reflex\",\"to\":{\"payload\":{\"angle\":90,\"direction\":\"right\",\"speed\":40},\"target\":\"robotics\",\"type\":\"robot.turn\"},\"when\":{\"equals\":true,\"field\":\"collided\"}}],\"iot\":{\"project\":{\"conditions\":{\"button\":false,\"distance\":120,\"gas\":80,\"humidity\":55,\"light\":65,\"motion\":false,\"soil\":70,\"temperature\":26,\"water\":70},\"devices\":[{\"actuators\":[{\"id\":\"device-1-pump\",\"state\":{\"angle\":90,\"level\":100,\"on\":false,\"tone\":0},\"type\":\"pump\"}],\"connected\":true,\"id\":\"device-1\",\"kind\":\"microcontroller\",\"name\":\"Garden controller\",\"sensors\":[{\"id\":\"device-1-soil\",\"type\":\"soil\",\"value\":70},{\"id\":\"device-1-temperature\",\"type\":\"temperature\",\"value\":26},{\"id\":\"device-1-light\",\"type\":\"light\",\"value\":65}],\"status\":\"online\"}],\"feedback\":true,\"mode\":\"manual\",\"name\":\"Smart garden\",\"topics\":[\"a\",\"b\"],\"version\":1},\"world\":[{\"condition\":\"soil\",\"id\":\"soil-dries\",\"min\":0,\"perSecond\":-1.5,\"type\":\"drift\"}]},\"modules\":[\"iot\",\"ai\",\"robotics\",\"web\"],\"panel\":{\"controls\":[{\"condition\":\"soil\",\"id\":\"soil-slider\",\"kind\":\"slider\",\"label\":\"Dry ↔ wet soil\",\"max\":100,\"min\":0}],\"readouts\":[{\"id\":\"soil\",\"label\":\"IoT soil sensor\",\"source\":{\"kind\":\"sensor\",\"sensor\":\"soil\"}},{\"id\":\"temperature\",\"label\":\"Temperature\",\"source\":{\"kind\":\"sensor\",\"sensor\":\"temperature\"}},{\"id\":\"light\",\"label\":\"Light\",\"source\":{\"kind\":\"sensor\",\"sensor\":\"light\"}},{\"id\":\"ai\",\"label\":\"AI says\",\"source\":{\"kind\":\"prediction\"}},{\"id\":\"pump\",\"label\":\"Pump\",\"source\":{\"device\":\"pump\",\"kind\":\"actuator\"}},{\"id\":\"robot\",\"label\":\"Garden robot\",\"source\":{\"field\":\"state\",\"kind\":\"robot\"}}],\"speeds\":[1,5,10],\"title\":\"Garden Guardian\",\"views\":[\"robot-map\"]},\"robotics\":{\"driver\":\"simulation\",\"environment\":\"farm\",\"start\":{\"rotation\":270,\"x\":330,\"y\":290}}}"
+  },
+  {
+   "name": "topics b, a, a (same set as a, b)",
+   "definition": {
+    "schemaVersion": 1,
+    "scenario": "smart-garden-guardian",
+    "brief": {
+     "description": "A garden that looks after itself. Sensors measure the soil, an AI decides whether the plants need water, a pump waters them and a robot goes out to check on them.",
+     "objectives": [
+      "Measure soil moisture, temperature and light with IoT sensors",
+      "Train an AI to tell when the plants need water",
+      "Switch the pump on and off automatically",
+      "Send the garden robot out when the plants are thirsty"
+     ],
+     "category": "environment"
+    },
+    "modules": [
+     "iot",
+     "ai",
+     "robotics",
+     "web"
+    ],
+    "iot": {
+     "project": {
+      "version": 1,
+      "name": "Smart garden",
+      "devices": [
+       {
+        "id": "device-1",
+        "name": "Garden controller",
+        "kind": "microcontroller",
+        "sensors": [
+         {
+          "id": "device-1-soil",
+          "type": "soil",
+          "value": 70
+         },
+         {
+          "id": "device-1-temperature",
+          "type": "temperature",
+          "value": 26
+         },
+         {
+          "id": "device-1-light",
+          "type": "light",
+          "value": 65
+         }
+        ],
+        "actuators": [
+         {
+          "id": "device-1-pump",
+          "type": "pump",
+          "state": {
+           "on": false,
+           "level": 100,
+           "angle": 90,
+           "tone": 0
+          }
+         }
+        ],
+        "connected": true,
+        "status": "online"
+       }
+      ],
+      "conditions": {
+       "temperature": 26,
+       "humidity": 55,
+       "light": 65,
+       "motion": false,
+       "distance": 120,
+       "soil": 70,
+       "gas": 80,
+       "water": 70,
+       "button": false
+      },
+      "mode": "manual",
+      "feedback": true,
+      "topics": [
+       "b",
+       "a",
+       "a"
+      ]
+     },
+     "world": [
+      {
+       "id": "soil-dries",
+       "type": "drift",
+       "condition": "soil",
+       "perSecond": -1.5,
+       "min": 0
+      }
+     ]
+    },
+    "ai": {
+     "name": "Plant condition AI",
+     "dataset": {
+      "builtin": "garden"
+     },
+     "modelType": "decision-tree",
+     "inputs": {
+      "Soil Moisture": "soil",
+      "Temperature": "temperature",
+      "Light": "light"
+     },
+     "labels": {
+      "needs_water": "needs water",
+      "ok": "all good"
+     }
+    },
+    "robotics": {
+     "environment": "farm",
+     "start": {
+      "x": 330,
+      "y": 290,
+      "rotation": 270
+     },
+     "driver": "simulation"
+    },
+    "connections": [
+     {
+      "id": "pump-on-when-dry",
+      "label": "When the AI says the plants need water, turn the pump on",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": {
+       "field": "prediction",
+       "equals": "needs_water"
+      },
+      "to": {
+       "target": "iot",
+       "type": "iot.actuator.set",
+       "payload": {
+        "actuator": "pump",
+        "on": true
+       }
+      }
+     },
+     {
+      "id": "robot-goes-to-plants",
+      "label": "When the AI says the plants need water, send the garden robot out to them",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": {
+       "field": "prediction",
+       "equals": "needs_water"
+      },
+      "to": {
+       "target": "robotics",
+       "type": "robot.move",
+       "payload": {
+        "direction": "forward",
+        "speed": 40
+       }
+      }
+     },
+     {
+      "id": "pump-off-when-wet",
+      "label": "When the AI says all is good and the soil is over 50%, turn the pump off",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": [
+       {
+        "field": "prediction",
+        "equals": "ok"
+       },
+       {
+        "field": "inputs.Soil Moisture",
+        "above": 50
+       }
+      ],
+      "to": {
+       "target": "iot",
+       "type": "iot.actuator.set",
+       "payload": {
+        "actuator": "pump",
+        "on": false
+       }
+      }
+     },
+     {
+      "id": "robot-rests-when-wet",
+      "label": "When the AI says all is good and the soil is over 50%, the robot stops",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": [
+       {
+        "field": "prediction",
+        "equals": "ok"
+       },
+       {
+        "field": "inputs.Soil Moisture",
+        "above": 50
+       }
+      ],
+      "to": {
+       "target": "robotics",
+       "type": "robot.stop"
+      }
+     },
+     {
+      "id": "bump-reflex",
+      "label": "When the robot bumps into something, turn right a quarter turn",
+      "from": {
+       "type": "robot.obstacle.detected"
+      },
+      "when": {
+       "field": "collided",
+       "equals": true
+      },
+      "to": {
+       "target": "robotics",
+       "type": "robot.turn",
+       "payload": {
+        "direction": "right",
+        "speed": 40,
+        "angle": 90
+       }
+      }
+     }
+    ],
+    "challenge": {
+     "id": "garden-guardian",
+     "title": "Guard the garden",
+     "goal": "Let the soil dry out: the AI must notice, the pump must water, the robot must go out to the plants, and everything must rest again once the soil is wet.",
+     "criteria": [
+      {
+       "id": "ai-says-water",
+       "label": "The AI decides the plants need water",
+       "kind": "event",
+       "type": "ai.prediction.completed",
+       "where": {
+        "prediction": "needs_water"
+       }
+      },
+      {
+       "id": "pump-on",
+       "label": "The pump turns on by itself",
+       "kind": "event",
+       "type": "iot.device.stateChanged",
+       "where": {
+        "device": "pump",
+        "on": true
+       },
+       "after": "ai-says-water"
+      },
+      {
+       "id": "robot-goes",
+       "label": "The garden robot drives out by itself",
+       "kind": "event",
+       "type": "robot.state.changed",
+       "where": {
+        "state": "moving"
+       },
+       "after": "ai-says-water"
+      },
+      {
+       "id": "pump-off",
+       "label": "The pump turns off again when the soil is wet",
+       "kind": "event",
+       "type": "iot.device.stateChanged",
+       "where": {
+        "device": "pump",
+        "on": false
+       },
+       "after": "pump-on"
+      },
+      {
+       "id": "robot-connected",
+       "label": "A connection sends the robot",
+       "kind": "connection",
+       "from": "ai.prediction.completed",
+       "to": "robot.move"
+      }
+     ],
+     "hints": [
+      {
+       "text": "Press Run, then drag the soil slider down to make the soil dry. Watch the AI answer, the pump and the robot map."
+      },
+      {
+       "text": "Open Connections: two connections listen for “needs water” — one for the pump, one for the robot.",
+       "afterSeconds": 20
+      },
+      {
+       "text": "Keep it running at a faster speed: the pump waters the soil, and once it is over 50% the pump and the robot stop.",
+       "afterSeconds": 45
+      }
+     ]
+    },
+    "panel": {
+     "title": "Garden Guardian",
+     "readouts": [
+      {
+       "id": "soil",
+       "label": "IoT soil sensor",
+       "source": {
+        "kind": "sensor",
+        "sensor": "soil"
+       }
+      },
+      {
+       "id": "temperature",
+       "label": "Temperature",
+       "source": {
+        "kind": "sensor",
+        "sensor": "temperature"
+       }
+      },
+      {
+       "id": "light",
+       "label": "Light",
+       "source": {
+        "kind": "sensor",
+        "sensor": "light"
+       }
+      },
+      {
+       "id": "ai",
+       "label": "AI says",
+       "source": {
+        "kind": "prediction"
+       }
+      },
+      {
+       "id": "pump",
+       "label": "Pump",
+       "source": {
+        "kind": "actuator",
+        "device": "pump"
+       }
+      },
+      {
+       "id": "robot",
+       "label": "Garden robot",
+       "source": {
+        "kind": "robot",
+        "field": "state"
+       }
+      }
+     ],
+     "controls": [
+      {
+       "id": "soil-slider",
+       "label": "Dry ↔ wet soil",
+       "kind": "slider",
+       "condition": "soil",
+       "min": 0,
+       "max": 100
+      }
+     ],
+     "speeds": [
+      1,
+      5,
+      10
+     ],
+     "views": [
+      "robot-map"
+     ]
+    }
+   },
+   "pf1": "c4f9a71059f51410",
+   "pf2": "50e718cbf2b1201d",
+   "canonicalPf2": "{\"ai\":{\"dataset\":{\"builtin\":\"garden\"},\"inputs\":{\"Light\":\"light\",\"Soil Moisture\":\"soil\",\"Temperature\":\"temperature\"},\"labels\":{\"needs_water\":\"needs water\",\"ok\":\"all good\"},\"modelType\":\"decision-tree\",\"name\":\"Plant condition AI\"},\"challenge\":{\"criteria\":[{\"id\":\"ai-says-water\",\"kind\":\"event\",\"label\":\"The AI decides the plants need water\",\"type\":\"ai.prediction.completed\",\"where\":{\"prediction\":\"needs_water\"}},{\"after\":\"ai-says-water\",\"id\":\"pump-on\",\"kind\":\"event\",\"label\":\"The pump turns on by itself\",\"type\":\"iot.device.stateChanged\",\"where\":{\"device\":\"pump\",\"on\":true}},{\"after\":\"ai-says-water\",\"id\":\"robot-goes\",\"kind\":\"event\",\"label\":\"The garden robot drives out by itself\",\"type\":\"robot.state.changed\",\"where\":{\"state\":\"moving\"}},{\"after\":\"pump-on\",\"id\":\"pump-off\",\"kind\":\"event\",\"label\":\"The pump turns off again when the soil is wet\",\"type\":\"iot.device.stateChanged\",\"where\":{\"device\":\"pump\",\"on\":false}},{\"from\":\"ai.prediction.completed\",\"id\":\"robot-connected\",\"kind\":\"connection\",\"label\":\"A connection sends the robot\",\"to\":\"robot.move\"}],\"goal\":\"Let the soil dry out: the AI must notice, the pump must water, the robot must go out to the plants, and everything must rest again once the soil is wet.\",\"hints\":[{\"text\":\"Press Run, then drag the soil slider down to make the soil dry. Watch the AI answer, the pump and the robot map.\"},{\"afterSeconds\":20,\"text\":\"Open Connections: two connections listen for “needs water” — one for the pump, one for the robot.\"},{\"afterSeconds\":45,\"text\":\"Keep it running at a faster speed: the pump waters the soil, and once it is over 50% the pump and the robot stop.\"}],\"id\":\"garden-guardian\",\"title\":\"Guard the garden\"},\"connections\":[{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"pump-on-when-dry\",\"to\":{\"payload\":{\"actuator\":\"pump\",\"on\":true},\"target\":\"iot\",\"type\":\"iot.actuator.set\"},\"when\":{\"equals\":\"needs_water\",\"field\":\"prediction\"}},{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"robot-goes-to-plants\",\"to\":{\"payload\":{\"direction\":\"forward\",\"speed\":40},\"target\":\"robotics\",\"type\":\"robot.move\"},\"when\":{\"equals\":\"needs_water\",\"field\":\"prediction\"}},{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"pump-off-when-wet\",\"to\":{\"payload\":{\"actuator\":\"pump\",\"on\":false},\"target\":\"iot\",\"type\":\"iot.actuator.set\"},\"when\":[{\"equals\":\"ok\",\"field\":\"prediction\"},{\"above\":50,\"field\":\"inputs.Soil Moisture\"}]},{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"robot-rests-when-wet\",\"to\":{\"target\":\"robotics\",\"type\":\"robot.stop\"},\"when\":[{\"equals\":\"ok\",\"field\":\"prediction\"},{\"above\":50,\"field\":\"inputs.Soil Moisture\"}]},{\"from\":{\"type\":\"robot.obstacle.detected\"},\"id\":\"bump-reflex\",\"to\":{\"payload\":{\"angle\":90,\"direction\":\"right\",\"speed\":40},\"target\":\"robotics\",\"type\":\"robot.turn\"},\"when\":{\"equals\":true,\"field\":\"collided\"}}],\"iot\":{\"project\":{\"conditions\":{\"button\":false,\"distance\":120,\"gas\":80,\"humidity\":55,\"light\":65,\"motion\":false,\"soil\":70,\"temperature\":26,\"water\":70},\"devices\":[{\"actuators\":[{\"id\":\"device-1-pump\",\"state\":{\"angle\":90,\"level\":100,\"on\":false,\"tone\":0},\"type\":\"pump\"}],\"connected\":true,\"id\":\"device-1\",\"kind\":\"microcontroller\",\"name\":\"Garden controller\",\"sensors\":[{\"id\":\"device-1-soil\",\"type\":\"soil\",\"value\":70},{\"id\":\"device-1-temperature\",\"type\":\"temperature\",\"value\":26},{\"id\":\"device-1-light\",\"type\":\"light\",\"value\":65}],\"status\":\"online\"}],\"feedback\":true,\"mode\":\"manual\",\"name\":\"Smart garden\",\"topics\":[\"a\",\"b\"],\"version\":1},\"world\":[{\"condition\":\"soil\",\"id\":\"soil-dries\",\"min\":0,\"perSecond\":-1.5,\"type\":\"drift\"}]},\"modules\":[\"iot\",\"ai\",\"robotics\",\"web\"],\"panel\":{\"controls\":[{\"condition\":\"soil\",\"id\":\"soil-slider\",\"kind\":\"slider\",\"label\":\"Dry ↔ wet soil\",\"max\":100,\"min\":0}],\"readouts\":[{\"id\":\"soil\",\"label\":\"IoT soil sensor\",\"source\":{\"kind\":\"sensor\",\"sensor\":\"soil\"}},{\"id\":\"temperature\",\"label\":\"Temperature\",\"source\":{\"kind\":\"sensor\",\"sensor\":\"temperature\"}},{\"id\":\"light\",\"label\":\"Light\",\"source\":{\"kind\":\"sensor\",\"sensor\":\"light\"}},{\"id\":\"ai\",\"label\":\"AI says\",\"source\":{\"kind\":\"prediction\"}},{\"id\":\"pump\",\"label\":\"Pump\",\"source\":{\"device\":\"pump\",\"kind\":\"actuator\"}},{\"id\":\"robot\",\"label\":\"Garden robot\",\"source\":{\"field\":\"state\",\"kind\":\"robot\"}}],\"speeds\":[1,5,10],\"title\":\"Garden Guardian\",\"views\":[\"robot-map\"]},\"robotics\":{\"driver\":\"simulation\",\"environment\":\"farm\",\"start\":{\"rotation\":270,\"x\":330,\"y\":290}}}"
+  },
+  {
+   "name": "topics a (another set)",
+   "definition": {
+    "schemaVersion": 1,
+    "scenario": "smart-garden-guardian",
+    "brief": {
+     "description": "A garden that looks after itself. Sensors measure the soil, an AI decides whether the plants need water, a pump waters them and a robot goes out to check on them.",
+     "objectives": [
+      "Measure soil moisture, temperature and light with IoT sensors",
+      "Train an AI to tell when the plants need water",
+      "Switch the pump on and off automatically",
+      "Send the garden robot out when the plants are thirsty"
+     ],
+     "category": "environment"
+    },
+    "modules": [
+     "iot",
+     "ai",
+     "robotics",
+     "web"
+    ],
+    "iot": {
+     "project": {
+      "version": 1,
+      "name": "Smart garden",
+      "devices": [
+       {
+        "id": "device-1",
+        "name": "Garden controller",
+        "kind": "microcontroller",
+        "sensors": [
+         {
+          "id": "device-1-soil",
+          "type": "soil",
+          "value": 70
+         },
+         {
+          "id": "device-1-temperature",
+          "type": "temperature",
+          "value": 26
+         },
+         {
+          "id": "device-1-light",
+          "type": "light",
+          "value": 65
+         }
+        ],
+        "actuators": [
+         {
+          "id": "device-1-pump",
+          "type": "pump",
+          "state": {
+           "on": false,
+           "level": 100,
+           "angle": 90,
+           "tone": 0
+          }
+         }
+        ],
+        "connected": true,
+        "status": "online"
+       }
+      ],
+      "conditions": {
+       "temperature": 26,
+       "humidity": 55,
+       "light": 65,
+       "motion": false,
+       "distance": 120,
+       "soil": 70,
+       "gas": 80,
+       "water": 70,
+       "button": false
+      },
+      "mode": "manual",
+      "feedback": true,
+      "topics": [
+       "a"
+      ]
+     },
+     "world": [
+      {
+       "id": "soil-dries",
+       "type": "drift",
+       "condition": "soil",
+       "perSecond": -1.5,
+       "min": 0
+      }
+     ]
+    },
+    "ai": {
+     "name": "Plant condition AI",
+     "dataset": {
+      "builtin": "garden"
+     },
+     "modelType": "decision-tree",
+     "inputs": {
+      "Soil Moisture": "soil",
+      "Temperature": "temperature",
+      "Light": "light"
+     },
+     "labels": {
+      "needs_water": "needs water",
+      "ok": "all good"
+     }
+    },
+    "robotics": {
+     "environment": "farm",
+     "start": {
+      "x": 330,
+      "y": 290,
+      "rotation": 270
+     },
+     "driver": "simulation"
+    },
+    "connections": [
+     {
+      "id": "pump-on-when-dry",
+      "label": "When the AI says the plants need water, turn the pump on",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": {
+       "field": "prediction",
+       "equals": "needs_water"
+      },
+      "to": {
+       "target": "iot",
+       "type": "iot.actuator.set",
+       "payload": {
+        "actuator": "pump",
+        "on": true
+       }
+      }
+     },
+     {
+      "id": "robot-goes-to-plants",
+      "label": "When the AI says the plants need water, send the garden robot out to them",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": {
+       "field": "prediction",
+       "equals": "needs_water"
+      },
+      "to": {
+       "target": "robotics",
+       "type": "robot.move",
+       "payload": {
+        "direction": "forward",
+        "speed": 40
+       }
+      }
+     },
+     {
+      "id": "pump-off-when-wet",
+      "label": "When the AI says all is good and the soil is over 50%, turn the pump off",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": [
+       {
+        "field": "prediction",
+        "equals": "ok"
+       },
+       {
+        "field": "inputs.Soil Moisture",
+        "above": 50
+       }
+      ],
+      "to": {
+       "target": "iot",
+       "type": "iot.actuator.set",
+       "payload": {
+        "actuator": "pump",
+        "on": false
+       }
+      }
+     },
+     {
+      "id": "robot-rests-when-wet",
+      "label": "When the AI says all is good and the soil is over 50%, the robot stops",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": [
+       {
+        "field": "prediction",
+        "equals": "ok"
+       },
+       {
+        "field": "inputs.Soil Moisture",
+        "above": 50
+       }
+      ],
+      "to": {
+       "target": "robotics",
+       "type": "robot.stop"
+      }
+     },
+     {
+      "id": "bump-reflex",
+      "label": "When the robot bumps into something, turn right a quarter turn",
+      "from": {
+       "type": "robot.obstacle.detected"
+      },
+      "when": {
+       "field": "collided",
+       "equals": true
+      },
+      "to": {
+       "target": "robotics",
+       "type": "robot.turn",
+       "payload": {
+        "direction": "right",
+        "speed": 40,
+        "angle": 90
+       }
+      }
+     }
+    ],
+    "challenge": {
+     "id": "garden-guardian",
+     "title": "Guard the garden",
+     "goal": "Let the soil dry out: the AI must notice, the pump must water, the robot must go out to the plants, and everything must rest again once the soil is wet.",
+     "criteria": [
+      {
+       "id": "ai-says-water",
+       "label": "The AI decides the plants need water",
+       "kind": "event",
+       "type": "ai.prediction.completed",
+       "where": {
+        "prediction": "needs_water"
+       }
+      },
+      {
+       "id": "pump-on",
+       "label": "The pump turns on by itself",
+       "kind": "event",
+       "type": "iot.device.stateChanged",
+       "where": {
+        "device": "pump",
+        "on": true
+       },
+       "after": "ai-says-water"
+      },
+      {
+       "id": "robot-goes",
+       "label": "The garden robot drives out by itself",
+       "kind": "event",
+       "type": "robot.state.changed",
+       "where": {
+        "state": "moving"
+       },
+       "after": "ai-says-water"
+      },
+      {
+       "id": "pump-off",
+       "label": "The pump turns off again when the soil is wet",
+       "kind": "event",
+       "type": "iot.device.stateChanged",
+       "where": {
+        "device": "pump",
+        "on": false
+       },
+       "after": "pump-on"
+      },
+      {
+       "id": "robot-connected",
+       "label": "A connection sends the robot",
+       "kind": "connection",
+       "from": "ai.prediction.completed",
+       "to": "robot.move"
+      }
+     ],
+     "hints": [
+      {
+       "text": "Press Run, then drag the soil slider down to make the soil dry. Watch the AI answer, the pump and the robot map."
+      },
+      {
+       "text": "Open Connections: two connections listen for “needs water” — one for the pump, one for the robot.",
+       "afterSeconds": 20
+      },
+      {
+       "text": "Keep it running at a faster speed: the pump waters the soil, and once it is over 50% the pump and the robot stop.",
+       "afterSeconds": 45
+      }
+     ]
+    },
+    "panel": {
+     "title": "Garden Guardian",
+     "readouts": [
+      {
+       "id": "soil",
+       "label": "IoT soil sensor",
+       "source": {
+        "kind": "sensor",
+        "sensor": "soil"
+       }
+      },
+      {
+       "id": "temperature",
+       "label": "Temperature",
+       "source": {
+        "kind": "sensor",
+        "sensor": "temperature"
+       }
+      },
+      {
+       "id": "light",
+       "label": "Light",
+       "source": {
+        "kind": "sensor",
+        "sensor": "light"
+       }
+      },
+      {
+       "id": "ai",
+       "label": "AI says",
+       "source": {
+        "kind": "prediction"
+       }
+      },
+      {
+       "id": "pump",
+       "label": "Pump",
+       "source": {
+        "kind": "actuator",
+        "device": "pump"
+       }
+      },
+      {
+       "id": "robot",
+       "label": "Garden robot",
+       "source": {
+        "kind": "robot",
+        "field": "state"
+       }
+      }
+     ],
+     "controls": [
+      {
+       "id": "soil-slider",
+       "label": "Dry ↔ wet soil",
+       "kind": "slider",
+       "condition": "soil",
+       "min": 0,
+       "max": 100
+      }
+     ],
+     "speeds": [
+      1,
+      5,
+      10
+     ],
+     "views": [
+      "robot-map"
+     ]
+    }
+   },
+   "pf1": "1667b7bdb5561853",
+   "pf2": "1667b7bdb5561853",
+   "canonicalPf2": "{\"ai\":{\"dataset\":{\"builtin\":\"garden\"},\"inputs\":{\"Light\":\"light\",\"Soil Moisture\":\"soil\",\"Temperature\":\"temperature\"},\"labels\":{\"needs_water\":\"needs water\",\"ok\":\"all good\"},\"modelType\":\"decision-tree\",\"name\":\"Plant condition AI\"},\"challenge\":{\"criteria\":[{\"id\":\"ai-says-water\",\"kind\":\"event\",\"label\":\"The AI decides the plants need water\",\"type\":\"ai.prediction.completed\",\"where\":{\"prediction\":\"needs_water\"}},{\"after\":\"ai-says-water\",\"id\":\"pump-on\",\"kind\":\"event\",\"label\":\"The pump turns on by itself\",\"type\":\"iot.device.stateChanged\",\"where\":{\"device\":\"pump\",\"on\":true}},{\"after\":\"ai-says-water\",\"id\":\"robot-goes\",\"kind\":\"event\",\"label\":\"The garden robot drives out by itself\",\"type\":\"robot.state.changed\",\"where\":{\"state\":\"moving\"}},{\"after\":\"pump-on\",\"id\":\"pump-off\",\"kind\":\"event\",\"label\":\"The pump turns off again when the soil is wet\",\"type\":\"iot.device.stateChanged\",\"where\":{\"device\":\"pump\",\"on\":false}},{\"from\":\"ai.prediction.completed\",\"id\":\"robot-connected\",\"kind\":\"connection\",\"label\":\"A connection sends the robot\",\"to\":\"robot.move\"}],\"goal\":\"Let the soil dry out: the AI must notice, the pump must water, the robot must go out to the plants, and everything must rest again once the soil is wet.\",\"hints\":[{\"text\":\"Press Run, then drag the soil slider down to make the soil dry. Watch the AI answer, the pump and the robot map.\"},{\"afterSeconds\":20,\"text\":\"Open Connections: two connections listen for “needs water” — one for the pump, one for the robot.\"},{\"afterSeconds\":45,\"text\":\"Keep it running at a faster speed: the pump waters the soil, and once it is over 50% the pump and the robot stop.\"}],\"id\":\"garden-guardian\",\"title\":\"Guard the garden\"},\"connections\":[{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"pump-on-when-dry\",\"to\":{\"payload\":{\"actuator\":\"pump\",\"on\":true},\"target\":\"iot\",\"type\":\"iot.actuator.set\"},\"when\":{\"equals\":\"needs_water\",\"field\":\"prediction\"}},{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"robot-goes-to-plants\",\"to\":{\"payload\":{\"direction\":\"forward\",\"speed\":40},\"target\":\"robotics\",\"type\":\"robot.move\"},\"when\":{\"equals\":\"needs_water\",\"field\":\"prediction\"}},{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"pump-off-when-wet\",\"to\":{\"payload\":{\"actuator\":\"pump\",\"on\":false},\"target\":\"iot\",\"type\":\"iot.actuator.set\"},\"when\":[{\"equals\":\"ok\",\"field\":\"prediction\"},{\"above\":50,\"field\":\"inputs.Soil Moisture\"}]},{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"robot-rests-when-wet\",\"to\":{\"target\":\"robotics\",\"type\":\"robot.stop\"},\"when\":[{\"equals\":\"ok\",\"field\":\"prediction\"},{\"above\":50,\"field\":\"inputs.Soil Moisture\"}]},{\"from\":{\"type\":\"robot.obstacle.detected\"},\"id\":\"bump-reflex\",\"to\":{\"payload\":{\"angle\":90,\"direction\":\"right\",\"speed\":40},\"target\":\"robotics\",\"type\":\"robot.turn\"},\"when\":{\"equals\":true,\"field\":\"collided\"}}],\"iot\":{\"project\":{\"conditions\":{\"button\":false,\"distance\":120,\"gas\":80,\"humidity\":55,\"light\":65,\"motion\":false,\"soil\":70,\"temperature\":26,\"water\":70},\"devices\":[{\"actuators\":[{\"id\":\"device-1-pump\",\"state\":{\"angle\":90,\"level\":100,\"on\":false,\"tone\":0},\"type\":\"pump\"}],\"connected\":true,\"id\":\"device-1\",\"kind\":\"microcontroller\",\"name\":\"Garden controller\",\"sensors\":[{\"id\":\"device-1-soil\",\"type\":\"soil\",\"value\":70},{\"id\":\"device-1-temperature\",\"type\":\"temperature\",\"value\":26},{\"id\":\"device-1-light\",\"type\":\"light\",\"value\":65}],\"status\":\"online\"}],\"feedback\":true,\"mode\":\"manual\",\"name\":\"Smart garden\",\"topics\":[\"a\"],\"version\":1},\"world\":[{\"condition\":\"soil\",\"id\":\"soil-dries\",\"min\":0,\"perSecond\":-1.5,\"type\":\"drift\"}]},\"modules\":[\"iot\",\"ai\",\"robotics\",\"web\"],\"panel\":{\"controls\":[{\"condition\":\"soil\",\"id\":\"soil-slider\",\"kind\":\"slider\",\"label\":\"Dry ↔ wet soil\",\"max\":100,\"min\":0}],\"readouts\":[{\"id\":\"soil\",\"label\":\"IoT soil sensor\",\"source\":{\"kind\":\"sensor\",\"sensor\":\"soil\"}},{\"id\":\"temperature\",\"label\":\"Temperature\",\"source\":{\"kind\":\"sensor\",\"sensor\":\"temperature\"}},{\"id\":\"light\",\"label\":\"Light\",\"source\":{\"kind\":\"sensor\",\"sensor\":\"light\"}},{\"id\":\"ai\",\"label\":\"AI says\",\"source\":{\"kind\":\"prediction\"}},{\"id\":\"pump\",\"label\":\"Pump\",\"source\":{\"device\":\"pump\",\"kind\":\"actuator\"}},{\"id\":\"robot\",\"label\":\"Garden robot\",\"source\":{\"field\":\"state\",\"kind\":\"robot\"}}],\"speeds\":[1,5,10],\"title\":\"Garden Guardian\",\"views\":[\"robot-map\"]},\"robotics\":{\"driver\":\"simulation\",\"environment\":\"farm\",\"start\":{\"rotation\":270,\"x\":330,\"y\":290}}}"
+  },
+  {
+   "name": "topics: one entry",
+   "definition": {
+    "schemaVersion": 1,
+    "scenario": "smart-garden-guardian",
+    "brief": {
+     "description": "A garden that looks after itself. Sensors measure the soil, an AI decides whether the plants need water, a pump waters them and a robot goes out to check on them.",
+     "objectives": [
+      "Measure soil moisture, temperature and light with IoT sensors",
+      "Train an AI to tell when the plants need water",
+      "Switch the pump on and off automatically",
+      "Send the garden robot out when the plants are thirsty"
+     ],
+     "category": "environment"
+    },
+    "modules": [
+     "iot",
+     "ai",
+     "robotics",
+     "web"
+    ],
+    "iot": {
+     "project": {
+      "version": 1,
+      "name": "Smart garden",
+      "devices": [
+       {
+        "id": "device-1",
+        "name": "Garden controller",
+        "kind": "microcontroller",
+        "sensors": [
+         {
+          "id": "device-1-soil",
+          "type": "soil",
+          "value": 70
+         },
+         {
+          "id": "device-1-temperature",
+          "type": "temperature",
+          "value": 26
+         },
+         {
+          "id": "device-1-light",
+          "type": "light",
+          "value": 65
+         }
+        ],
+        "actuators": [
+         {
+          "id": "device-1-pump",
+          "type": "pump",
+          "state": {
+           "on": false,
+           "level": 100,
+           "angle": 90,
+           "tone": 0
+          }
+         }
+        ],
+        "connected": true,
+        "status": "online"
+       }
+      ],
+      "conditions": {
+       "temperature": 26,
+       "humidity": 55,
+       "light": 65,
+       "motion": false,
+       "distance": 120,
+       "soil": 70,
+       "gas": 80,
+       "water": 70,
+       "button": false
+      },
+      "mode": "manual",
+      "feedback": true,
+      "topics": [
+       "farm/soil"
+      ]
+     },
+     "world": [
+      {
+       "id": "soil-dries",
+       "type": "drift",
+       "condition": "soil",
+       "perSecond": -1.5,
+       "min": 0
+      }
+     ]
+    },
+    "ai": {
+     "name": "Plant condition AI",
+     "dataset": {
+      "builtin": "garden"
+     },
+     "modelType": "decision-tree",
+     "inputs": {
+      "Soil Moisture": "soil",
+      "Temperature": "temperature",
+      "Light": "light"
+     },
+     "labels": {
+      "needs_water": "needs water",
+      "ok": "all good"
+     }
+    },
+    "robotics": {
+     "environment": "farm",
+     "start": {
+      "x": 330,
+      "y": 290,
+      "rotation": 270
+     },
+     "driver": "simulation"
+    },
+    "connections": [
+     {
+      "id": "pump-on-when-dry",
+      "label": "When the AI says the plants need water, turn the pump on",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": {
+       "field": "prediction",
+       "equals": "needs_water"
+      },
+      "to": {
+       "target": "iot",
+       "type": "iot.actuator.set",
+       "payload": {
+        "actuator": "pump",
+        "on": true
+       }
+      }
+     },
+     {
+      "id": "robot-goes-to-plants",
+      "label": "When the AI says the plants need water, send the garden robot out to them",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": {
+       "field": "prediction",
+       "equals": "needs_water"
+      },
+      "to": {
+       "target": "robotics",
+       "type": "robot.move",
+       "payload": {
+        "direction": "forward",
+        "speed": 40
+       }
+      }
+     },
+     {
+      "id": "pump-off-when-wet",
+      "label": "When the AI says all is good and the soil is over 50%, turn the pump off",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": [
+       {
+        "field": "prediction",
+        "equals": "ok"
+       },
+       {
+        "field": "inputs.Soil Moisture",
+        "above": 50
+       }
+      ],
+      "to": {
+       "target": "iot",
+       "type": "iot.actuator.set",
+       "payload": {
+        "actuator": "pump",
+        "on": false
+       }
+      }
+     },
+     {
+      "id": "robot-rests-when-wet",
+      "label": "When the AI says all is good and the soil is over 50%, the robot stops",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": [
+       {
+        "field": "prediction",
+        "equals": "ok"
+       },
+       {
+        "field": "inputs.Soil Moisture",
+        "above": 50
+       }
+      ],
+      "to": {
+       "target": "robotics",
+       "type": "robot.stop"
+      }
+     },
+     {
+      "id": "bump-reflex",
+      "label": "When the robot bumps into something, turn right a quarter turn",
+      "from": {
+       "type": "robot.obstacle.detected"
+      },
+      "when": {
+       "field": "collided",
+       "equals": true
+      },
+      "to": {
+       "target": "robotics",
+       "type": "robot.turn",
+       "payload": {
+        "direction": "right",
+        "speed": 40,
+        "angle": 90
+       }
+      }
+     }
+    ],
+    "challenge": {
+     "id": "garden-guardian",
+     "title": "Guard the garden",
+     "goal": "Let the soil dry out: the AI must notice, the pump must water, the robot must go out to the plants, and everything must rest again once the soil is wet.",
+     "criteria": [
+      {
+       "id": "ai-says-water",
+       "label": "The AI decides the plants need water",
+       "kind": "event",
+       "type": "ai.prediction.completed",
+       "where": {
+        "prediction": "needs_water"
+       }
+      },
+      {
+       "id": "pump-on",
+       "label": "The pump turns on by itself",
+       "kind": "event",
+       "type": "iot.device.stateChanged",
+       "where": {
+        "device": "pump",
+        "on": true
+       },
+       "after": "ai-says-water"
+      },
+      {
+       "id": "robot-goes",
+       "label": "The garden robot drives out by itself",
+       "kind": "event",
+       "type": "robot.state.changed",
+       "where": {
+        "state": "moving"
+       },
+       "after": "ai-says-water"
+      },
+      {
+       "id": "pump-off",
+       "label": "The pump turns off again when the soil is wet",
+       "kind": "event",
+       "type": "iot.device.stateChanged",
+       "where": {
+        "device": "pump",
+        "on": false
+       },
+       "after": "pump-on"
+      },
+      {
+       "id": "robot-connected",
+       "label": "A connection sends the robot",
+       "kind": "connection",
+       "from": "ai.prediction.completed",
+       "to": "robot.move"
+      }
+     ],
+     "hints": [
+      {
+       "text": "Press Run, then drag the soil slider down to make the soil dry. Watch the AI answer, the pump and the robot map."
+      },
+      {
+       "text": "Open Connections: two connections listen for “needs water” — one for the pump, one for the robot.",
+       "afterSeconds": 20
+      },
+      {
+       "text": "Keep it running at a faster speed: the pump waters the soil, and once it is over 50% the pump and the robot stop.",
+       "afterSeconds": 45
+      }
+     ]
+    },
+    "panel": {
+     "title": "Garden Guardian",
+     "readouts": [
+      {
+       "id": "soil",
+       "label": "IoT soil sensor",
+       "source": {
+        "kind": "sensor",
+        "sensor": "soil"
+       }
+      },
+      {
+       "id": "temperature",
+       "label": "Temperature",
+       "source": {
+        "kind": "sensor",
+        "sensor": "temperature"
+       }
+      },
+      {
+       "id": "light",
+       "label": "Light",
+       "source": {
+        "kind": "sensor",
+        "sensor": "light"
+       }
+      },
+      {
+       "id": "ai",
+       "label": "AI says",
+       "source": {
+        "kind": "prediction"
+       }
+      },
+      {
+       "id": "pump",
+       "label": "Pump",
+       "source": {
+        "kind": "actuator",
+        "device": "pump"
+       }
+      },
+      {
+       "id": "robot",
+       "label": "Garden robot",
+       "source": {
+        "kind": "robot",
+        "field": "state"
+       }
+      }
+     ],
+     "controls": [
+      {
+       "id": "soil-slider",
+       "label": "Dry ↔ wet soil",
+       "kind": "slider",
+       "condition": "soil",
+       "min": 0,
+       "max": 100
+      }
+     ],
+     "speeds": [
+      1,
+      5,
+      10
+     ],
+     "views": [
+      "robot-map"
+     ]
+    }
+   },
+   "pf1": "04e686c0a4b6c65c",
+   "pf2": "04e686c0a4b6c65c",
+   "canonicalPf2": "{\"ai\":{\"dataset\":{\"builtin\":\"garden\"},\"inputs\":{\"Light\":\"light\",\"Soil Moisture\":\"soil\",\"Temperature\":\"temperature\"},\"labels\":{\"needs_water\":\"needs water\",\"ok\":\"all good\"},\"modelType\":\"decision-tree\",\"name\":\"Plant condition AI\"},\"challenge\":{\"criteria\":[{\"id\":\"ai-says-water\",\"kind\":\"event\",\"label\":\"The AI decides the plants need water\",\"type\":\"ai.prediction.completed\",\"where\":{\"prediction\":\"needs_water\"}},{\"after\":\"ai-says-water\",\"id\":\"pump-on\",\"kind\":\"event\",\"label\":\"The pump turns on by itself\",\"type\":\"iot.device.stateChanged\",\"where\":{\"device\":\"pump\",\"on\":true}},{\"after\":\"ai-says-water\",\"id\":\"robot-goes\",\"kind\":\"event\",\"label\":\"The garden robot drives out by itself\",\"type\":\"robot.state.changed\",\"where\":{\"state\":\"moving\"}},{\"after\":\"pump-on\",\"id\":\"pump-off\",\"kind\":\"event\",\"label\":\"The pump turns off again when the soil is wet\",\"type\":\"iot.device.stateChanged\",\"where\":{\"device\":\"pump\",\"on\":false}},{\"from\":\"ai.prediction.completed\",\"id\":\"robot-connected\",\"kind\":\"connection\",\"label\":\"A connection sends the robot\",\"to\":\"robot.move\"}],\"goal\":\"Let the soil dry out: the AI must notice, the pump must water, the robot must go out to the plants, and everything must rest again once the soil is wet.\",\"hints\":[{\"text\":\"Press Run, then drag the soil slider down to make the soil dry. Watch the AI answer, the pump and the robot map.\"},{\"afterSeconds\":20,\"text\":\"Open Connections: two connections listen for “needs water” — one for the pump, one for the robot.\"},{\"afterSeconds\":45,\"text\":\"Keep it running at a faster speed: the pump waters the soil, and once it is over 50% the pump and the robot stop.\"}],\"id\":\"garden-guardian\",\"title\":\"Guard the garden\"},\"connections\":[{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"pump-on-when-dry\",\"to\":{\"payload\":{\"actuator\":\"pump\",\"on\":true},\"target\":\"iot\",\"type\":\"iot.actuator.set\"},\"when\":{\"equals\":\"needs_water\",\"field\":\"prediction\"}},{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"robot-goes-to-plants\",\"to\":{\"payload\":{\"direction\":\"forward\",\"speed\":40},\"target\":\"robotics\",\"type\":\"robot.move\"},\"when\":{\"equals\":\"needs_water\",\"field\":\"prediction\"}},{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"pump-off-when-wet\",\"to\":{\"payload\":{\"actuator\":\"pump\",\"on\":false},\"target\":\"iot\",\"type\":\"iot.actuator.set\"},\"when\":[{\"equals\":\"ok\",\"field\":\"prediction\"},{\"above\":50,\"field\":\"inputs.Soil Moisture\"}]},{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"robot-rests-when-wet\",\"to\":{\"target\":\"robotics\",\"type\":\"robot.stop\"},\"when\":[{\"equals\":\"ok\",\"field\":\"prediction\"},{\"above\":50,\"field\":\"inputs.Soil Moisture\"}]},{\"from\":{\"type\":\"robot.obstacle.detected\"},\"id\":\"bump-reflex\",\"to\":{\"payload\":{\"angle\":90,\"direction\":\"right\",\"speed\":40},\"target\":\"robotics\",\"type\":\"robot.turn\"},\"when\":{\"equals\":true,\"field\":\"collided\"}}],\"iot\":{\"project\":{\"conditions\":{\"button\":false,\"distance\":120,\"gas\":80,\"humidity\":55,\"light\":65,\"motion\":false,\"soil\":70,\"temperature\":26,\"water\":70},\"devices\":[{\"actuators\":[{\"id\":\"device-1-pump\",\"state\":{\"angle\":90,\"level\":100,\"on\":false,\"tone\":0},\"type\":\"pump\"}],\"connected\":true,\"id\":\"device-1\",\"kind\":\"microcontroller\",\"name\":\"Garden controller\",\"sensors\":[{\"id\":\"device-1-soil\",\"type\":\"soil\",\"value\":70},{\"id\":\"device-1-temperature\",\"type\":\"temperature\",\"value\":26},{\"id\":\"device-1-light\",\"type\":\"light\",\"value\":65}],\"status\":\"online\"}],\"feedback\":true,\"mode\":\"manual\",\"name\":\"Smart garden\",\"topics\":[\"farm/soil\"],\"version\":1},\"world\":[{\"condition\":\"soil\",\"id\":\"soil-dries\",\"min\":0,\"perSecond\":-1.5,\"type\":\"drift\"}]},\"modules\":[\"iot\",\"ai\",\"robotics\",\"web\"],\"panel\":{\"controls\":[{\"condition\":\"soil\",\"id\":\"soil-slider\",\"kind\":\"slider\",\"label\":\"Dry ↔ wet soil\",\"max\":100,\"min\":0}],\"readouts\":[{\"id\":\"soil\",\"label\":\"IoT soil sensor\",\"source\":{\"kind\":\"sensor\",\"sensor\":\"soil\"}},{\"id\":\"temperature\",\"label\":\"Temperature\",\"source\":{\"kind\":\"sensor\",\"sensor\":\"temperature\"}},{\"id\":\"light\",\"label\":\"Light\",\"source\":{\"kind\":\"sensor\",\"sensor\":\"light\"}},{\"id\":\"ai\",\"label\":\"AI says\",\"source\":{\"kind\":\"prediction\"}},{\"id\":\"pump\",\"label\":\"Pump\",\"source\":{\"device\":\"pump\",\"kind\":\"actuator\"}},{\"id\":\"robot\",\"label\":\"Garden robot\",\"source\":{\"field\":\"state\",\"kind\":\"robot\"}}],\"speeds\":[1,5,10],\"title\":\"Garden Guardian\",\"views\":[\"robot-map\"]},\"robotics\":{\"driver\":\"simulation\",\"environment\":\"farm\",\"start\":{\"rotation\":270,\"x\":330,\"y\":290}}}"
+  },
+  {
+   "name": "topics with non-text entries",
+   "definition": {
+    "schemaVersion": 1,
+    "scenario": "smart-garden-guardian",
+    "brief": {
+     "description": "A garden that looks after itself. Sensors measure the soil, an AI decides whether the plants need water, a pump waters them and a robot goes out to check on them.",
+     "objectives": [
+      "Measure soil moisture, temperature and light with IoT sensors",
+      "Train an AI to tell when the plants need water",
+      "Switch the pump on and off automatically",
+      "Send the garden robot out when the plants are thirsty"
+     ],
+     "category": "environment"
+    },
+    "modules": [
+     "iot",
+     "ai",
+     "robotics",
+     "web"
+    ],
+    "iot": {
+     "project": {
+      "version": 1,
+      "name": "Smart garden",
+      "devices": [
+       {
+        "id": "device-1",
+        "name": "Garden controller",
+        "kind": "microcontroller",
+        "sensors": [
+         {
+          "id": "device-1-soil",
+          "type": "soil",
+          "value": 70
+         },
+         {
+          "id": "device-1-temperature",
+          "type": "temperature",
+          "value": 26
+         },
+         {
+          "id": "device-1-light",
+          "type": "light",
+          "value": 65
+         }
+        ],
+        "actuators": [
+         {
+          "id": "device-1-pump",
+          "type": "pump",
+          "state": {
+           "on": false,
+           "level": 100,
+           "angle": 90,
+           "tone": 0
+          }
+         }
+        ],
+        "connected": true,
+        "status": "online"
+       }
+      ],
+      "conditions": {
+       "temperature": 26,
+       "humidity": 55,
+       "light": 65,
+       "motion": false,
+       "distance": 120,
+       "soil": 70,
+       "gas": 80,
+       "water": 70,
+       "button": false
+      },
+      "mode": "manual",
+      "feedback": true,
+      "topics": [
+       2,
+       "a",
+       null,
+       {
+        "k": 1
+       }
+      ]
+     },
+     "world": [
+      {
+       "id": "soil-dries",
+       "type": "drift",
+       "condition": "soil",
+       "perSecond": -1.5,
+       "min": 0
+      }
+     ]
+    },
+    "ai": {
+     "name": "Plant condition AI",
+     "dataset": {
+      "builtin": "garden"
+     },
+     "modelType": "decision-tree",
+     "inputs": {
+      "Soil Moisture": "soil",
+      "Temperature": "temperature",
+      "Light": "light"
+     },
+     "labels": {
+      "needs_water": "needs water",
+      "ok": "all good"
+     }
+    },
+    "robotics": {
+     "environment": "farm",
+     "start": {
+      "x": 330,
+      "y": 290,
+      "rotation": 270
+     },
+     "driver": "simulation"
+    },
+    "connections": [
+     {
+      "id": "pump-on-when-dry",
+      "label": "When the AI says the plants need water, turn the pump on",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": {
+       "field": "prediction",
+       "equals": "needs_water"
+      },
+      "to": {
+       "target": "iot",
+       "type": "iot.actuator.set",
+       "payload": {
+        "actuator": "pump",
+        "on": true
+       }
+      }
+     },
+     {
+      "id": "robot-goes-to-plants",
+      "label": "When the AI says the plants need water, send the garden robot out to them",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": {
+       "field": "prediction",
+       "equals": "needs_water"
+      },
+      "to": {
+       "target": "robotics",
+       "type": "robot.move",
+       "payload": {
+        "direction": "forward",
+        "speed": 40
+       }
+      }
+     },
+     {
+      "id": "pump-off-when-wet",
+      "label": "When the AI says all is good and the soil is over 50%, turn the pump off",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": [
+       {
+        "field": "prediction",
+        "equals": "ok"
+       },
+       {
+        "field": "inputs.Soil Moisture",
+        "above": 50
+       }
+      ],
+      "to": {
+       "target": "iot",
+       "type": "iot.actuator.set",
+       "payload": {
+        "actuator": "pump",
+        "on": false
+       }
+      }
+     },
+     {
+      "id": "robot-rests-when-wet",
+      "label": "When the AI says all is good and the soil is over 50%, the robot stops",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": [
+       {
+        "field": "prediction",
+        "equals": "ok"
+       },
+       {
+        "field": "inputs.Soil Moisture",
+        "above": 50
+       }
+      ],
+      "to": {
+       "target": "robotics",
+       "type": "robot.stop"
+      }
+     },
+     {
+      "id": "bump-reflex",
+      "label": "When the robot bumps into something, turn right a quarter turn",
+      "from": {
+       "type": "robot.obstacle.detected"
+      },
+      "when": {
+       "field": "collided",
+       "equals": true
+      },
+      "to": {
+       "target": "robotics",
+       "type": "robot.turn",
+       "payload": {
+        "direction": "right",
+        "speed": 40,
+        "angle": 90
+       }
+      }
+     }
+    ],
+    "challenge": {
+     "id": "garden-guardian",
+     "title": "Guard the garden",
+     "goal": "Let the soil dry out: the AI must notice, the pump must water, the robot must go out to the plants, and everything must rest again once the soil is wet.",
+     "criteria": [
+      {
+       "id": "ai-says-water",
+       "label": "The AI decides the plants need water",
+       "kind": "event",
+       "type": "ai.prediction.completed",
+       "where": {
+        "prediction": "needs_water"
+       }
+      },
+      {
+       "id": "pump-on",
+       "label": "The pump turns on by itself",
+       "kind": "event",
+       "type": "iot.device.stateChanged",
+       "where": {
+        "device": "pump",
+        "on": true
+       },
+       "after": "ai-says-water"
+      },
+      {
+       "id": "robot-goes",
+       "label": "The garden robot drives out by itself",
+       "kind": "event",
+       "type": "robot.state.changed",
+       "where": {
+        "state": "moving"
+       },
+       "after": "ai-says-water"
+      },
+      {
+       "id": "pump-off",
+       "label": "The pump turns off again when the soil is wet",
+       "kind": "event",
+       "type": "iot.device.stateChanged",
+       "where": {
+        "device": "pump",
+        "on": false
+       },
+       "after": "pump-on"
+      },
+      {
+       "id": "robot-connected",
+       "label": "A connection sends the robot",
+       "kind": "connection",
+       "from": "ai.prediction.completed",
+       "to": "robot.move"
+      }
+     ],
+     "hints": [
+      {
+       "text": "Press Run, then drag the soil slider down to make the soil dry. Watch the AI answer, the pump and the robot map."
+      },
+      {
+       "text": "Open Connections: two connections listen for “needs water” — one for the pump, one for the robot.",
+       "afterSeconds": 20
+      },
+      {
+       "text": "Keep it running at a faster speed: the pump waters the soil, and once it is over 50% the pump and the robot stop.",
+       "afterSeconds": 45
+      }
+     ]
+    },
+    "panel": {
+     "title": "Garden Guardian",
+     "readouts": [
+      {
+       "id": "soil",
+       "label": "IoT soil sensor",
+       "source": {
+        "kind": "sensor",
+        "sensor": "soil"
+       }
+      },
+      {
+       "id": "temperature",
+       "label": "Temperature",
+       "source": {
+        "kind": "sensor",
+        "sensor": "temperature"
+       }
+      },
+      {
+       "id": "light",
+       "label": "Light",
+       "source": {
+        "kind": "sensor",
+        "sensor": "light"
+       }
+      },
+      {
+       "id": "ai",
+       "label": "AI says",
+       "source": {
+        "kind": "prediction"
+       }
+      },
+      {
+       "id": "pump",
+       "label": "Pump",
+       "source": {
+        "kind": "actuator",
+        "device": "pump"
+       }
+      },
+      {
+       "id": "robot",
+       "label": "Garden robot",
+       "source": {
+        "kind": "robot",
+        "field": "state"
+       }
+      }
+     ],
+     "controls": [
+      {
+       "id": "soil-slider",
+       "label": "Dry ↔ wet soil",
+       "kind": "slider",
+       "condition": "soil",
+       "min": 0,
+       "max": 100
+      }
+     ],
+     "speeds": [
+      1,
+      5,
+      10
+     ],
+     "views": [
+      "robot-map"
+     ]
+    }
+   },
+   "pf1": "a85745de14203c10",
+   "pf2": "9f1330da3e5fd090",
+   "canonicalPf2": "{\"ai\":{\"dataset\":{\"builtin\":\"garden\"},\"inputs\":{\"Light\":\"light\",\"Soil Moisture\":\"soil\",\"Temperature\":\"temperature\"},\"labels\":{\"needs_water\":\"needs water\",\"ok\":\"all good\"},\"modelType\":\"decision-tree\",\"name\":\"Plant condition AI\"},\"challenge\":{\"criteria\":[{\"id\":\"ai-says-water\",\"kind\":\"event\",\"label\":\"The AI decides the plants need water\",\"type\":\"ai.prediction.completed\",\"where\":{\"prediction\":\"needs_water\"}},{\"after\":\"ai-says-water\",\"id\":\"pump-on\",\"kind\":\"event\",\"label\":\"The pump turns on by itself\",\"type\":\"iot.device.stateChanged\",\"where\":{\"device\":\"pump\",\"on\":true}},{\"after\":\"ai-says-water\",\"id\":\"robot-goes\",\"kind\":\"event\",\"label\":\"The garden robot drives out by itself\",\"type\":\"robot.state.changed\",\"where\":{\"state\":\"moving\"}},{\"after\":\"pump-on\",\"id\":\"pump-off\",\"kind\":\"event\",\"label\":\"The pump turns off again when the soil is wet\",\"type\":\"iot.device.stateChanged\",\"where\":{\"device\":\"pump\",\"on\":false}},{\"from\":\"ai.prediction.completed\",\"id\":\"robot-connected\",\"kind\":\"connection\",\"label\":\"A connection sends the robot\",\"to\":\"robot.move\"}],\"goal\":\"Let the soil dry out: the AI must notice, the pump must water, the robot must go out to the plants, and everything must rest again once the soil is wet.\",\"hints\":[{\"text\":\"Press Run, then drag the soil slider down to make the soil dry. Watch the AI answer, the pump and the robot map.\"},{\"afterSeconds\":20,\"text\":\"Open Connections: two connections listen for “needs water” — one for the pump, one for the robot.\"},{\"afterSeconds\":45,\"text\":\"Keep it running at a faster speed: the pump waters the soil, and once it is over 50% the pump and the robot stop.\"}],\"id\":\"garden-guardian\",\"title\":\"Guard the garden\"},\"connections\":[{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"pump-on-when-dry\",\"to\":{\"payload\":{\"actuator\":\"pump\",\"on\":true},\"target\":\"iot\",\"type\":\"iot.actuator.set\"},\"when\":{\"equals\":\"needs_water\",\"field\":\"prediction\"}},{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"robot-goes-to-plants\",\"to\":{\"payload\":{\"direction\":\"forward\",\"speed\":40},\"target\":\"robotics\",\"type\":\"robot.move\"},\"when\":{\"equals\":\"needs_water\",\"field\":\"prediction\"}},{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"pump-off-when-wet\",\"to\":{\"payload\":{\"actuator\":\"pump\",\"on\":false},\"target\":\"iot\",\"type\":\"iot.actuator.set\"},\"when\":[{\"equals\":\"ok\",\"field\":\"prediction\"},{\"above\":50,\"field\":\"inputs.Soil Moisture\"}]},{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"robot-rests-when-wet\",\"to\":{\"target\":\"robotics\",\"type\":\"robot.stop\"},\"when\":[{\"equals\":\"ok\",\"field\":\"prediction\"},{\"above\":50,\"field\":\"inputs.Soil Moisture\"}]},{\"from\":{\"type\":\"robot.obstacle.detected\"},\"id\":\"bump-reflex\",\"to\":{\"payload\":{\"angle\":90,\"direction\":\"right\",\"speed\":40},\"target\":\"robotics\",\"type\":\"robot.turn\"},\"when\":{\"equals\":true,\"field\":\"collided\"}}],\"iot\":{\"project\":{\"conditions\":{\"button\":false,\"distance\":120,\"gas\":80,\"humidity\":55,\"light\":65,\"motion\":false,\"soil\":70,\"temperature\":26,\"water\":70},\"devices\":[{\"actuators\":[{\"id\":\"device-1-pump\",\"state\":{\"angle\":90,\"level\":100,\"on\":false,\"tone\":0},\"type\":\"pump\"}],\"connected\":true,\"id\":\"device-1\",\"kind\":\"microcontroller\",\"name\":\"Garden controller\",\"sensors\":[{\"id\":\"device-1-soil\",\"type\":\"soil\",\"value\":70},{\"id\":\"device-1-temperature\",\"type\":\"temperature\",\"value\":26},{\"id\":\"device-1-light\",\"type\":\"light\",\"value\":65}],\"status\":\"online\"}],\"feedback\":true,\"mode\":\"manual\",\"name\":\"Smart garden\",\"topics\":[\"a\",2,null,{\"k\":1}],\"version\":1},\"world\":[{\"condition\":\"soil\",\"id\":\"soil-dries\",\"min\":0,\"perSecond\":-1.5,\"type\":\"drift\"}]},\"modules\":[\"iot\",\"ai\",\"robotics\",\"web\"],\"panel\":{\"controls\":[{\"condition\":\"soil\",\"id\":\"soil-slider\",\"kind\":\"slider\",\"label\":\"Dry ↔ wet soil\",\"max\":100,\"min\":0}],\"readouts\":[{\"id\":\"soil\",\"label\":\"IoT soil sensor\",\"source\":{\"kind\":\"sensor\",\"sensor\":\"soil\"}},{\"id\":\"temperature\",\"label\":\"Temperature\",\"source\":{\"kind\":\"sensor\",\"sensor\":\"temperature\"}},{\"id\":\"light\",\"label\":\"Light\",\"source\":{\"kind\":\"sensor\",\"sensor\":\"light\"}},{\"id\":\"ai\",\"label\":\"AI says\",\"source\":{\"kind\":\"prediction\"}},{\"id\":\"pump\",\"label\":\"Pump\",\"source\":{\"device\":\"pump\",\"kind\":\"actuator\"}},{\"id\":\"robot\",\"label\":\"Garden robot\",\"source\":{\"field\":\"state\",\"kind\":\"robot\"}}],\"speeds\":[1,5,10],\"title\":\"Garden Guardian\",\"views\":[\"robot-map\"]},\"robotics\":{\"driver\":\"simulation\",\"environment\":\"farm\",\"start\":{\"rotation\":270,\"x\":330,\"y\":290}}}"
+  },
+  {
+   "name": "topics with non-text entries, reordered",
+   "definition": {
+    "schemaVersion": 1,
+    "scenario": "smart-garden-guardian",
+    "brief": {
+     "description": "A garden that looks after itself. Sensors measure the soil, an AI decides whether the plants need water, a pump waters them and a robot goes out to check on them.",
+     "objectives": [
+      "Measure soil moisture, temperature and light with IoT sensors",
+      "Train an AI to tell when the plants need water",
+      "Switch the pump on and off automatically",
+      "Send the garden robot out when the plants are thirsty"
+     ],
+     "category": "environment"
+    },
+    "modules": [
+     "iot",
+     "ai",
+     "robotics",
+     "web"
+    ],
+    "iot": {
+     "project": {
+      "version": 1,
+      "name": "Smart garden",
+      "devices": [
+       {
+        "id": "device-1",
+        "name": "Garden controller",
+        "kind": "microcontroller",
+        "sensors": [
+         {
+          "id": "device-1-soil",
+          "type": "soil",
+          "value": 70
+         },
+         {
+          "id": "device-1-temperature",
+          "type": "temperature",
+          "value": 26
+         },
+         {
+          "id": "device-1-light",
+          "type": "light",
+          "value": 65
+         }
+        ],
+        "actuators": [
+         {
+          "id": "device-1-pump",
+          "type": "pump",
+          "state": {
+           "on": false,
+           "level": 100,
+           "angle": 90,
+           "tone": 0
+          }
+         }
+        ],
+        "connected": true,
+        "status": "online"
+       }
+      ],
+      "conditions": {
+       "temperature": 26,
+       "humidity": 55,
+       "light": 65,
+       "motion": false,
+       "distance": 120,
+       "soil": 70,
+       "gas": 80,
+       "water": 70,
+       "button": false
+      },
+      "mode": "manual",
+      "feedback": true,
+      "topics": [
+       {
+        "k": 1
+       },
+       null,
+       "a",
+       2,
+       "a"
+      ]
+     },
+     "world": [
+      {
+       "id": "soil-dries",
+       "type": "drift",
+       "condition": "soil",
+       "perSecond": -1.5,
+       "min": 0
+      }
+     ]
+    },
+    "ai": {
+     "name": "Plant condition AI",
+     "dataset": {
+      "builtin": "garden"
+     },
+     "modelType": "decision-tree",
+     "inputs": {
+      "Soil Moisture": "soil",
+      "Temperature": "temperature",
+      "Light": "light"
+     },
+     "labels": {
+      "needs_water": "needs water",
+      "ok": "all good"
+     }
+    },
+    "robotics": {
+     "environment": "farm",
+     "start": {
+      "x": 330,
+      "y": 290,
+      "rotation": 270
+     },
+     "driver": "simulation"
+    },
+    "connections": [
+     {
+      "id": "pump-on-when-dry",
+      "label": "When the AI says the plants need water, turn the pump on",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": {
+       "field": "prediction",
+       "equals": "needs_water"
+      },
+      "to": {
+       "target": "iot",
+       "type": "iot.actuator.set",
+       "payload": {
+        "actuator": "pump",
+        "on": true
+       }
+      }
+     },
+     {
+      "id": "robot-goes-to-plants",
+      "label": "When the AI says the plants need water, send the garden robot out to them",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": {
+       "field": "prediction",
+       "equals": "needs_water"
+      },
+      "to": {
+       "target": "robotics",
+       "type": "robot.move",
+       "payload": {
+        "direction": "forward",
+        "speed": 40
+       }
+      }
+     },
+     {
+      "id": "pump-off-when-wet",
+      "label": "When the AI says all is good and the soil is over 50%, turn the pump off",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": [
+       {
+        "field": "prediction",
+        "equals": "ok"
+       },
+       {
+        "field": "inputs.Soil Moisture",
+        "above": 50
+       }
+      ],
+      "to": {
+       "target": "iot",
+       "type": "iot.actuator.set",
+       "payload": {
+        "actuator": "pump",
+        "on": false
+       }
+      }
+     },
+     {
+      "id": "robot-rests-when-wet",
+      "label": "When the AI says all is good and the soil is over 50%, the robot stops",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": [
+       {
+        "field": "prediction",
+        "equals": "ok"
+       },
+       {
+        "field": "inputs.Soil Moisture",
+        "above": 50
+       }
+      ],
+      "to": {
+       "target": "robotics",
+       "type": "robot.stop"
+      }
+     },
+     {
+      "id": "bump-reflex",
+      "label": "When the robot bumps into something, turn right a quarter turn",
+      "from": {
+       "type": "robot.obstacle.detected"
+      },
+      "when": {
+       "field": "collided",
+       "equals": true
+      },
+      "to": {
+       "target": "robotics",
+       "type": "robot.turn",
+       "payload": {
+        "direction": "right",
+        "speed": 40,
+        "angle": 90
+       }
+      }
+     }
+    ],
+    "challenge": {
+     "id": "garden-guardian",
+     "title": "Guard the garden",
+     "goal": "Let the soil dry out: the AI must notice, the pump must water, the robot must go out to the plants, and everything must rest again once the soil is wet.",
+     "criteria": [
+      {
+       "id": "ai-says-water",
+       "label": "The AI decides the plants need water",
+       "kind": "event",
+       "type": "ai.prediction.completed",
+       "where": {
+        "prediction": "needs_water"
+       }
+      },
+      {
+       "id": "pump-on",
+       "label": "The pump turns on by itself",
+       "kind": "event",
+       "type": "iot.device.stateChanged",
+       "where": {
+        "device": "pump",
+        "on": true
+       },
+       "after": "ai-says-water"
+      },
+      {
+       "id": "robot-goes",
+       "label": "The garden robot drives out by itself",
+       "kind": "event",
+       "type": "robot.state.changed",
+       "where": {
+        "state": "moving"
+       },
+       "after": "ai-says-water"
+      },
+      {
+       "id": "pump-off",
+       "label": "The pump turns off again when the soil is wet",
+       "kind": "event",
+       "type": "iot.device.stateChanged",
+       "where": {
+        "device": "pump",
+        "on": false
+       },
+       "after": "pump-on"
+      },
+      {
+       "id": "robot-connected",
+       "label": "A connection sends the robot",
+       "kind": "connection",
+       "from": "ai.prediction.completed",
+       "to": "robot.move"
+      }
+     ],
+     "hints": [
+      {
+       "text": "Press Run, then drag the soil slider down to make the soil dry. Watch the AI answer, the pump and the robot map."
+      },
+      {
+       "text": "Open Connections: two connections listen for “needs water” — one for the pump, one for the robot.",
+       "afterSeconds": 20
+      },
+      {
+       "text": "Keep it running at a faster speed: the pump waters the soil, and once it is over 50% the pump and the robot stop.",
+       "afterSeconds": 45
+      }
+     ]
+    },
+    "panel": {
+     "title": "Garden Guardian",
+     "readouts": [
+      {
+       "id": "soil",
+       "label": "IoT soil sensor",
+       "source": {
+        "kind": "sensor",
+        "sensor": "soil"
+       }
+      },
+      {
+       "id": "temperature",
+       "label": "Temperature",
+       "source": {
+        "kind": "sensor",
+        "sensor": "temperature"
+       }
+      },
+      {
+       "id": "light",
+       "label": "Light",
+       "source": {
+        "kind": "sensor",
+        "sensor": "light"
+       }
+      },
+      {
+       "id": "ai",
+       "label": "AI says",
+       "source": {
+        "kind": "prediction"
+       }
+      },
+      {
+       "id": "pump",
+       "label": "Pump",
+       "source": {
+        "kind": "actuator",
+        "device": "pump"
+       }
+      },
+      {
+       "id": "robot",
+       "label": "Garden robot",
+       "source": {
+        "kind": "robot",
+        "field": "state"
+       }
+      }
+     ],
+     "controls": [
+      {
+       "id": "soil-slider",
+       "label": "Dry ↔ wet soil",
+       "kind": "slider",
+       "condition": "soil",
+       "min": 0,
+       "max": 100
+      }
+     ],
+     "speeds": [
+      1,
+      5,
+      10
+     ],
+     "views": [
+      "robot-map"
+     ]
+    }
+   },
+   "pf1": "bdb7e0bba5e0bcbd",
+   "pf2": "9f1330da3e5fd090",
+   "canonicalPf2": "{\"ai\":{\"dataset\":{\"builtin\":\"garden\"},\"inputs\":{\"Light\":\"light\",\"Soil Moisture\":\"soil\",\"Temperature\":\"temperature\"},\"labels\":{\"needs_water\":\"needs water\",\"ok\":\"all good\"},\"modelType\":\"decision-tree\",\"name\":\"Plant condition AI\"},\"challenge\":{\"criteria\":[{\"id\":\"ai-says-water\",\"kind\":\"event\",\"label\":\"The AI decides the plants need water\",\"type\":\"ai.prediction.completed\",\"where\":{\"prediction\":\"needs_water\"}},{\"after\":\"ai-says-water\",\"id\":\"pump-on\",\"kind\":\"event\",\"label\":\"The pump turns on by itself\",\"type\":\"iot.device.stateChanged\",\"where\":{\"device\":\"pump\",\"on\":true}},{\"after\":\"ai-says-water\",\"id\":\"robot-goes\",\"kind\":\"event\",\"label\":\"The garden robot drives out by itself\",\"type\":\"robot.state.changed\",\"where\":{\"state\":\"moving\"}},{\"after\":\"pump-on\",\"id\":\"pump-off\",\"kind\":\"event\",\"label\":\"The pump turns off again when the soil is wet\",\"type\":\"iot.device.stateChanged\",\"where\":{\"device\":\"pump\",\"on\":false}},{\"from\":\"ai.prediction.completed\",\"id\":\"robot-connected\",\"kind\":\"connection\",\"label\":\"A connection sends the robot\",\"to\":\"robot.move\"}],\"goal\":\"Let the soil dry out: the AI must notice, the pump must water, the robot must go out to the plants, and everything must rest again once the soil is wet.\",\"hints\":[{\"text\":\"Press Run, then drag the soil slider down to make the soil dry. Watch the AI answer, the pump and the robot map.\"},{\"afterSeconds\":20,\"text\":\"Open Connections: two connections listen for “needs water” — one for the pump, one for the robot.\"},{\"afterSeconds\":45,\"text\":\"Keep it running at a faster speed: the pump waters the soil, and once it is over 50% the pump and the robot stop.\"}],\"id\":\"garden-guardian\",\"title\":\"Guard the garden\"},\"connections\":[{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"pump-on-when-dry\",\"to\":{\"payload\":{\"actuator\":\"pump\",\"on\":true},\"target\":\"iot\",\"type\":\"iot.actuator.set\"},\"when\":{\"equals\":\"needs_water\",\"field\":\"prediction\"}},{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"robot-goes-to-plants\",\"to\":{\"payload\":{\"direction\":\"forward\",\"speed\":40},\"target\":\"robotics\",\"type\":\"robot.move\"},\"when\":{\"equals\":\"needs_water\",\"field\":\"prediction\"}},{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"pump-off-when-wet\",\"to\":{\"payload\":{\"actuator\":\"pump\",\"on\":false},\"target\":\"iot\",\"type\":\"iot.actuator.set\"},\"when\":[{\"equals\":\"ok\",\"field\":\"prediction\"},{\"above\":50,\"field\":\"inputs.Soil Moisture\"}]},{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"robot-rests-when-wet\",\"to\":{\"target\":\"robotics\",\"type\":\"robot.stop\"},\"when\":[{\"equals\":\"ok\",\"field\":\"prediction\"},{\"above\":50,\"field\":\"inputs.Soil Moisture\"}]},{\"from\":{\"type\":\"robot.obstacle.detected\"},\"id\":\"bump-reflex\",\"to\":{\"payload\":{\"angle\":90,\"direction\":\"right\",\"speed\":40},\"target\":\"robotics\",\"type\":\"robot.turn\"},\"when\":{\"equals\":true,\"field\":\"collided\"}}],\"iot\":{\"project\":{\"conditions\":{\"button\":false,\"distance\":120,\"gas\":80,\"humidity\":55,\"light\":65,\"motion\":false,\"soil\":70,\"temperature\":26,\"water\":70},\"devices\":[{\"actuators\":[{\"id\":\"device-1-pump\",\"state\":{\"angle\":90,\"level\":100,\"on\":false,\"tone\":0},\"type\":\"pump\"}],\"connected\":true,\"id\":\"device-1\",\"kind\":\"microcontroller\",\"name\":\"Garden controller\",\"sensors\":[{\"id\":\"device-1-soil\",\"type\":\"soil\",\"value\":70},{\"id\":\"device-1-temperature\",\"type\":\"temperature\",\"value\":26},{\"id\":\"device-1-light\",\"type\":\"light\",\"value\":65}],\"status\":\"online\"}],\"feedback\":true,\"mode\":\"manual\",\"name\":\"Smart garden\",\"topics\":[\"a\",2,null,{\"k\":1}],\"version\":1},\"world\":[{\"condition\":\"soil\",\"id\":\"soil-dries\",\"min\":0,\"perSecond\":-1.5,\"type\":\"drift\"}]},\"modules\":[\"iot\",\"ai\",\"robotics\",\"web\"],\"panel\":{\"controls\":[{\"condition\":\"soil\",\"id\":\"soil-slider\",\"kind\":\"slider\",\"label\":\"Dry ↔ wet soil\",\"max\":100,\"min\":0}],\"readouts\":[{\"id\":\"soil\",\"label\":\"IoT soil sensor\",\"source\":{\"kind\":\"sensor\",\"sensor\":\"soil\"}},{\"id\":\"temperature\",\"label\":\"Temperature\",\"source\":{\"kind\":\"sensor\",\"sensor\":\"temperature\"}},{\"id\":\"light\",\"label\":\"Light\",\"source\":{\"kind\":\"sensor\",\"sensor\":\"light\"}},{\"id\":\"ai\",\"label\":\"AI says\",\"source\":{\"kind\":\"prediction\"}},{\"id\":\"pump\",\"label\":\"Pump\",\"source\":{\"device\":\"pump\",\"kind\":\"actuator\"}},{\"id\":\"robot\",\"label\":\"Garden robot\",\"source\":{\"field\":\"state\",\"kind\":\"robot\"}}],\"speeds\":[1,5,10],\"title\":\"Garden Guardian\",\"views\":[\"robot-map\"]},\"robotics\":{\"driver\":\"simulation\",\"environment\":\"farm\",\"start\":{\"rotation\":270,\"x\":330,\"y\":290}}}"
+  },
+  {
+   "name": "topics not a list (kept as it is)",
+   "definition": {
+    "schemaVersion": 1,
+    "scenario": "smart-garden-guardian",
+    "brief": {
+     "description": "A garden that looks after itself. Sensors measure the soil, an AI decides whether the plants need water, a pump waters them and a robot goes out to check on them.",
+     "objectives": [
+      "Measure soil moisture, temperature and light with IoT sensors",
+      "Train an AI to tell when the plants need water",
+      "Switch the pump on and off automatically",
+      "Send the garden robot out when the plants are thirsty"
+     ],
+     "category": "environment"
+    },
+    "modules": [
+     "iot",
+     "ai",
+     "robotics",
+     "web"
+    ],
+    "iot": {
+     "project": {
+      "version": 1,
+      "name": "Smart garden",
+      "devices": [
+       {
+        "id": "device-1",
+        "name": "Garden controller",
+        "kind": "microcontroller",
+        "sensors": [
+         {
+          "id": "device-1-soil",
+          "type": "soil",
+          "value": 70
+         },
+         {
+          "id": "device-1-temperature",
+          "type": "temperature",
+          "value": 26
+         },
+         {
+          "id": "device-1-light",
+          "type": "light",
+          "value": 65
+         }
+        ],
+        "actuators": [
+         {
+          "id": "device-1-pump",
+          "type": "pump",
+          "state": {
+           "on": false,
+           "level": 100,
+           "angle": 90,
+           "tone": 0
+          }
+         }
+        ],
+        "connected": true,
+        "status": "online"
+       }
+      ],
+      "conditions": {
+       "temperature": 26,
+       "humidity": 55,
+       "light": 65,
+       "motion": false,
+       "distance": 120,
+       "soil": 70,
+       "gas": 80,
+       "water": 70,
+       "button": false
+      },
+      "mode": "manual",
+      "feedback": true,
+      "topics": "farm/soil"
+     },
+     "world": [
+      {
+       "id": "soil-dries",
+       "type": "drift",
+       "condition": "soil",
+       "perSecond": -1.5,
+       "min": 0
+      }
+     ]
+    },
+    "ai": {
+     "name": "Plant condition AI",
+     "dataset": {
+      "builtin": "garden"
+     },
+     "modelType": "decision-tree",
+     "inputs": {
+      "Soil Moisture": "soil",
+      "Temperature": "temperature",
+      "Light": "light"
+     },
+     "labels": {
+      "needs_water": "needs water",
+      "ok": "all good"
+     }
+    },
+    "robotics": {
+     "environment": "farm",
+     "start": {
+      "x": 330,
+      "y": 290,
+      "rotation": 270
+     },
+     "driver": "simulation"
+    },
+    "connections": [
+     {
+      "id": "pump-on-when-dry",
+      "label": "When the AI says the plants need water, turn the pump on",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": {
+       "field": "prediction",
+       "equals": "needs_water"
+      },
+      "to": {
+       "target": "iot",
+       "type": "iot.actuator.set",
+       "payload": {
+        "actuator": "pump",
+        "on": true
+       }
+      }
+     },
+     {
+      "id": "robot-goes-to-plants",
+      "label": "When the AI says the plants need water, send the garden robot out to them",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": {
+       "field": "prediction",
+       "equals": "needs_water"
+      },
+      "to": {
+       "target": "robotics",
+       "type": "robot.move",
+       "payload": {
+        "direction": "forward",
+        "speed": 40
+       }
+      }
+     },
+     {
+      "id": "pump-off-when-wet",
+      "label": "When the AI says all is good and the soil is over 50%, turn the pump off",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": [
+       {
+        "field": "prediction",
+        "equals": "ok"
+       },
+       {
+        "field": "inputs.Soil Moisture",
+        "above": 50
+       }
+      ],
+      "to": {
+       "target": "iot",
+       "type": "iot.actuator.set",
+       "payload": {
+        "actuator": "pump",
+        "on": false
+       }
+      }
+     },
+     {
+      "id": "robot-rests-when-wet",
+      "label": "When the AI says all is good and the soil is over 50%, the robot stops",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": [
+       {
+        "field": "prediction",
+        "equals": "ok"
+       },
+       {
+        "field": "inputs.Soil Moisture",
+        "above": 50
+       }
+      ],
+      "to": {
+       "target": "robotics",
+       "type": "robot.stop"
+      }
+     },
+     {
+      "id": "bump-reflex",
+      "label": "When the robot bumps into something, turn right a quarter turn",
+      "from": {
+       "type": "robot.obstacle.detected"
+      },
+      "when": {
+       "field": "collided",
+       "equals": true
+      },
+      "to": {
+       "target": "robotics",
+       "type": "robot.turn",
+       "payload": {
+        "direction": "right",
+        "speed": 40,
+        "angle": 90
+       }
+      }
+     }
+    ],
+    "challenge": {
+     "id": "garden-guardian",
+     "title": "Guard the garden",
+     "goal": "Let the soil dry out: the AI must notice, the pump must water, the robot must go out to the plants, and everything must rest again once the soil is wet.",
+     "criteria": [
+      {
+       "id": "ai-says-water",
+       "label": "The AI decides the plants need water",
+       "kind": "event",
+       "type": "ai.prediction.completed",
+       "where": {
+        "prediction": "needs_water"
+       }
+      },
+      {
+       "id": "pump-on",
+       "label": "The pump turns on by itself",
+       "kind": "event",
+       "type": "iot.device.stateChanged",
+       "where": {
+        "device": "pump",
+        "on": true
+       },
+       "after": "ai-says-water"
+      },
+      {
+       "id": "robot-goes",
+       "label": "The garden robot drives out by itself",
+       "kind": "event",
+       "type": "robot.state.changed",
+       "where": {
+        "state": "moving"
+       },
+       "after": "ai-says-water"
+      },
+      {
+       "id": "pump-off",
+       "label": "The pump turns off again when the soil is wet",
+       "kind": "event",
+       "type": "iot.device.stateChanged",
+       "where": {
+        "device": "pump",
+        "on": false
+       },
+       "after": "pump-on"
+      },
+      {
+       "id": "robot-connected",
+       "label": "A connection sends the robot",
+       "kind": "connection",
+       "from": "ai.prediction.completed",
+       "to": "robot.move"
+      }
+     ],
+     "hints": [
+      {
+       "text": "Press Run, then drag the soil slider down to make the soil dry. Watch the AI answer, the pump and the robot map."
+      },
+      {
+       "text": "Open Connections: two connections listen for “needs water” — one for the pump, one for the robot.",
+       "afterSeconds": 20
+      },
+      {
+       "text": "Keep it running at a faster speed: the pump waters the soil, and once it is over 50% the pump and the robot stop.",
+       "afterSeconds": 45
+      }
+     ]
+    },
+    "panel": {
+     "title": "Garden Guardian",
+     "readouts": [
+      {
+       "id": "soil",
+       "label": "IoT soil sensor",
+       "source": {
+        "kind": "sensor",
+        "sensor": "soil"
+       }
+      },
+      {
+       "id": "temperature",
+       "label": "Temperature",
+       "source": {
+        "kind": "sensor",
+        "sensor": "temperature"
+       }
+      },
+      {
+       "id": "light",
+       "label": "Light",
+       "source": {
+        "kind": "sensor",
+        "sensor": "light"
+       }
+      },
+      {
+       "id": "ai",
+       "label": "AI says",
+       "source": {
+        "kind": "prediction"
+       }
+      },
+      {
+       "id": "pump",
+       "label": "Pump",
+       "source": {
+        "kind": "actuator",
+        "device": "pump"
+       }
+      },
+      {
+       "id": "robot",
+       "label": "Garden robot",
+       "source": {
+        "kind": "robot",
+        "field": "state"
+       }
+      }
+     ],
+     "controls": [
+      {
+       "id": "soil-slider",
+       "label": "Dry ↔ wet soil",
+       "kind": "slider",
+       "condition": "soil",
+       "min": 0,
+       "max": 100
+      }
+     ],
+     "speeds": [
+      1,
+      5,
+      10
+     ],
+     "views": [
+      "robot-map"
+     ]
+    }
+   },
+   "pf1": "169c71ae0b1a9f1a",
+   "pf2": "169c71ae0b1a9f1a",
+   "canonicalPf2": "{\"ai\":{\"dataset\":{\"builtin\":\"garden\"},\"inputs\":{\"Light\":\"light\",\"Soil Moisture\":\"soil\",\"Temperature\":\"temperature\"},\"labels\":{\"needs_water\":\"needs water\",\"ok\":\"all good\"},\"modelType\":\"decision-tree\",\"name\":\"Plant condition AI\"},\"challenge\":{\"criteria\":[{\"id\":\"ai-says-water\",\"kind\":\"event\",\"label\":\"The AI decides the plants need water\",\"type\":\"ai.prediction.completed\",\"where\":{\"prediction\":\"needs_water\"}},{\"after\":\"ai-says-water\",\"id\":\"pump-on\",\"kind\":\"event\",\"label\":\"The pump turns on by itself\",\"type\":\"iot.device.stateChanged\",\"where\":{\"device\":\"pump\",\"on\":true}},{\"after\":\"ai-says-water\",\"id\":\"robot-goes\",\"kind\":\"event\",\"label\":\"The garden robot drives out by itself\",\"type\":\"robot.state.changed\",\"where\":{\"state\":\"moving\"}},{\"after\":\"pump-on\",\"id\":\"pump-off\",\"kind\":\"event\",\"label\":\"The pump turns off again when the soil is wet\",\"type\":\"iot.device.stateChanged\",\"where\":{\"device\":\"pump\",\"on\":false}},{\"from\":\"ai.prediction.completed\",\"id\":\"robot-connected\",\"kind\":\"connection\",\"label\":\"A connection sends the robot\",\"to\":\"robot.move\"}],\"goal\":\"Let the soil dry out: the AI must notice, the pump must water, the robot must go out to the plants, and everything must rest again once the soil is wet.\",\"hints\":[{\"text\":\"Press Run, then drag the soil slider down to make the soil dry. Watch the AI answer, the pump and the robot map.\"},{\"afterSeconds\":20,\"text\":\"Open Connections: two connections listen for “needs water” — one for the pump, one for the robot.\"},{\"afterSeconds\":45,\"text\":\"Keep it running at a faster speed: the pump waters the soil, and once it is over 50% the pump and the robot stop.\"}],\"id\":\"garden-guardian\",\"title\":\"Guard the garden\"},\"connections\":[{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"pump-on-when-dry\",\"to\":{\"payload\":{\"actuator\":\"pump\",\"on\":true},\"target\":\"iot\",\"type\":\"iot.actuator.set\"},\"when\":{\"equals\":\"needs_water\",\"field\":\"prediction\"}},{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"robot-goes-to-plants\",\"to\":{\"payload\":{\"direction\":\"forward\",\"speed\":40},\"target\":\"robotics\",\"type\":\"robot.move\"},\"when\":{\"equals\":\"needs_water\",\"field\":\"prediction\"}},{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"pump-off-when-wet\",\"to\":{\"payload\":{\"actuator\":\"pump\",\"on\":false},\"target\":\"iot\",\"type\":\"iot.actuator.set\"},\"when\":[{\"equals\":\"ok\",\"field\":\"prediction\"},{\"above\":50,\"field\":\"inputs.Soil Moisture\"}]},{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"robot-rests-when-wet\",\"to\":{\"target\":\"robotics\",\"type\":\"robot.stop\"},\"when\":[{\"equals\":\"ok\",\"field\":\"prediction\"},{\"above\":50,\"field\":\"inputs.Soil Moisture\"}]},{\"from\":{\"type\":\"robot.obstacle.detected\"},\"id\":\"bump-reflex\",\"to\":{\"payload\":{\"angle\":90,\"direction\":\"right\",\"speed\":40},\"target\":\"robotics\",\"type\":\"robot.turn\"},\"when\":{\"equals\":true,\"field\":\"collided\"}}],\"iot\":{\"project\":{\"conditions\":{\"button\":false,\"distance\":120,\"gas\":80,\"humidity\":55,\"light\":65,\"motion\":false,\"soil\":70,\"temperature\":26,\"water\":70},\"devices\":[{\"actuators\":[{\"id\":\"device-1-pump\",\"state\":{\"angle\":90,\"level\":100,\"on\":false,\"tone\":0},\"type\":\"pump\"}],\"connected\":true,\"id\":\"device-1\",\"kind\":\"microcontroller\",\"name\":\"Garden controller\",\"sensors\":[{\"id\":\"device-1-soil\",\"type\":\"soil\",\"value\":70},{\"id\":\"device-1-temperature\",\"type\":\"temperature\",\"value\":26},{\"id\":\"device-1-light\",\"type\":\"light\",\"value\":65}],\"status\":\"online\"}],\"feedback\":true,\"mode\":\"manual\",\"name\":\"Smart garden\",\"topics\":\"farm/soil\",\"version\":1},\"world\":[{\"condition\":\"soil\",\"id\":\"soil-dries\",\"min\":0,\"perSecond\":-1.5,\"type\":\"drift\"}]},\"modules\":[\"iot\",\"ai\",\"robotics\",\"web\"],\"panel\":{\"controls\":[{\"condition\":\"soil\",\"id\":\"soil-slider\",\"kind\":\"slider\",\"label\":\"Dry ↔ wet soil\",\"max\":100,\"min\":0}],\"readouts\":[{\"id\":\"soil\",\"label\":\"IoT soil sensor\",\"source\":{\"kind\":\"sensor\",\"sensor\":\"soil\"}},{\"id\":\"temperature\",\"label\":\"Temperature\",\"source\":{\"kind\":\"sensor\",\"sensor\":\"temperature\"}},{\"id\":\"light\",\"label\":\"Light\",\"source\":{\"kind\":\"sensor\",\"sensor\":\"light\"}},{\"id\":\"ai\",\"label\":\"AI says\",\"source\":{\"kind\":\"prediction\"}},{\"id\":\"pump\",\"label\":\"Pump\",\"source\":{\"device\":\"pump\",\"kind\":\"actuator\"}},{\"id\":\"robot\",\"label\":\"Garden robot\",\"source\":{\"field\":\"state\",\"kind\":\"robot\"}}],\"speeds\":[1,5,10],\"title\":\"Garden Guardian\",\"views\":[\"robot-map\"]},\"robotics\":{\"driver\":\"simulation\",\"environment\":\"farm\",\"start\":{\"rotation\":270,\"x\":330,\"y\":290}}}"
+  },
+  {
+   "name": "simulators in another order (shown in that order: ordered)",
+   "definition": {
+    "schemaVersion": 1,
+    "scenario": "smart-garden-guardian",
+    "brief": {
+     "description": "A garden that looks after itself. Sensors measure the soil, an AI decides whether the plants need water, a pump waters them and a robot goes out to check on them.",
+     "objectives": [
+      "Measure soil moisture, temperature and light with IoT sensors",
+      "Train an AI to tell when the plants need water",
+      "Switch the pump on and off automatically",
+      "Send the garden robot out when the plants are thirsty"
+     ],
+     "category": "environment"
+    },
+    "modules": [
+     "web",
+     "robotics",
+     "ai",
+     "iot"
+    ],
+    "iot": {
+     "project": {
+      "version": 1,
+      "name": "Smart garden",
+      "devices": [
+       {
+        "id": "device-1",
+        "name": "Garden controller",
+        "kind": "microcontroller",
+        "sensors": [
+         {
+          "id": "device-1-soil",
+          "type": "soil",
+          "value": 70
+         },
+         {
+          "id": "device-1-temperature",
+          "type": "temperature",
+          "value": 26
+         },
+         {
+          "id": "device-1-light",
+          "type": "light",
+          "value": 65
+         }
+        ],
+        "actuators": [
+         {
+          "id": "device-1-pump",
+          "type": "pump",
+          "state": {
+           "on": false,
+           "level": 100,
+           "angle": 90,
+           "tone": 0
+          }
+         }
+        ],
+        "connected": true,
+        "status": "online"
+       }
+      ],
+      "conditions": {
+       "temperature": 26,
+       "humidity": 55,
+       "light": 65,
+       "motion": false,
+       "distance": 120,
+       "soil": 70,
+       "gas": 80,
+       "water": 70,
+       "button": false
+      },
+      "mode": "manual",
+      "feedback": true,
+      "topics": []
+     },
+     "world": [
+      {
+       "id": "soil-dries",
+       "type": "drift",
+       "condition": "soil",
+       "perSecond": -1.5,
+       "min": 0
+      }
+     ]
+    },
+    "ai": {
+     "name": "Plant condition AI",
+     "dataset": {
+      "builtin": "garden"
+     },
+     "modelType": "decision-tree",
+     "inputs": {
+      "Soil Moisture": "soil",
+      "Temperature": "temperature",
+      "Light": "light"
+     },
+     "labels": {
+      "needs_water": "needs water",
+      "ok": "all good"
+     }
+    },
+    "robotics": {
+     "environment": "farm",
+     "start": {
+      "x": 330,
+      "y": 290,
+      "rotation": 270
+     },
+     "driver": "simulation"
+    },
+    "connections": [
+     {
+      "id": "pump-on-when-dry",
+      "label": "When the AI says the plants need water, turn the pump on",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": {
+       "field": "prediction",
+       "equals": "needs_water"
+      },
+      "to": {
+       "target": "iot",
+       "type": "iot.actuator.set",
+       "payload": {
+        "actuator": "pump",
+        "on": true
+       }
+      }
+     },
+     {
+      "id": "robot-goes-to-plants",
+      "label": "When the AI says the plants need water, send the garden robot out to them",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": {
+       "field": "prediction",
+       "equals": "needs_water"
+      },
+      "to": {
+       "target": "robotics",
+       "type": "robot.move",
+       "payload": {
+        "direction": "forward",
+        "speed": 40
+       }
+      }
+     },
+     {
+      "id": "pump-off-when-wet",
+      "label": "When the AI says all is good and the soil is over 50%, turn the pump off",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": [
+       {
+        "field": "prediction",
+        "equals": "ok"
+       },
+       {
+        "field": "inputs.Soil Moisture",
+        "above": 50
+       }
+      ],
+      "to": {
+       "target": "iot",
+       "type": "iot.actuator.set",
+       "payload": {
+        "actuator": "pump",
+        "on": false
+       }
+      }
+     },
+     {
+      "id": "robot-rests-when-wet",
+      "label": "When the AI says all is good and the soil is over 50%, the robot stops",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": [
+       {
+        "field": "prediction",
+        "equals": "ok"
+       },
+       {
+        "field": "inputs.Soil Moisture",
+        "above": 50
+       }
+      ],
+      "to": {
+       "target": "robotics",
+       "type": "robot.stop"
+      }
+     },
+     {
+      "id": "bump-reflex",
+      "label": "When the robot bumps into something, turn right a quarter turn",
+      "from": {
+       "type": "robot.obstacle.detected"
+      },
+      "when": {
+       "field": "collided",
+       "equals": true
+      },
+      "to": {
+       "target": "robotics",
+       "type": "robot.turn",
+       "payload": {
+        "direction": "right",
+        "speed": 40,
+        "angle": 90
+       }
+      }
+     }
+    ],
+    "challenge": {
+     "id": "garden-guardian",
+     "title": "Guard the garden",
+     "goal": "Let the soil dry out: the AI must notice, the pump must water, the robot must go out to the plants, and everything must rest again once the soil is wet.",
+     "criteria": [
+      {
+       "id": "ai-says-water",
+       "label": "The AI decides the plants need water",
+       "kind": "event",
+       "type": "ai.prediction.completed",
+       "where": {
+        "prediction": "needs_water"
+       }
+      },
+      {
+       "id": "pump-on",
+       "label": "The pump turns on by itself",
+       "kind": "event",
+       "type": "iot.device.stateChanged",
+       "where": {
+        "device": "pump",
+        "on": true
+       },
+       "after": "ai-says-water"
+      },
+      {
+       "id": "robot-goes",
+       "label": "The garden robot drives out by itself",
+       "kind": "event",
+       "type": "robot.state.changed",
+       "where": {
+        "state": "moving"
+       },
+       "after": "ai-says-water"
+      },
+      {
+       "id": "pump-off",
+       "label": "The pump turns off again when the soil is wet",
+       "kind": "event",
+       "type": "iot.device.stateChanged",
+       "where": {
+        "device": "pump",
+        "on": false
+       },
+       "after": "pump-on"
+      },
+      {
+       "id": "robot-connected",
+       "label": "A connection sends the robot",
+       "kind": "connection",
+       "from": "ai.prediction.completed",
+       "to": "robot.move"
+      }
+     ],
+     "hints": [
+      {
+       "text": "Press Run, then drag the soil slider down to make the soil dry. Watch the AI answer, the pump and the robot map."
+      },
+      {
+       "text": "Open Connections: two connections listen for “needs water” — one for the pump, one for the robot.",
+       "afterSeconds": 20
+      },
+      {
+       "text": "Keep it running at a faster speed: the pump waters the soil, and once it is over 50% the pump and the robot stop.",
+       "afterSeconds": 45
+      }
+     ]
+    },
+    "panel": {
+     "title": "Garden Guardian",
+     "readouts": [
+      {
+       "id": "soil",
+       "label": "IoT soil sensor",
+       "source": {
+        "kind": "sensor",
+        "sensor": "soil"
+       }
+      },
+      {
+       "id": "temperature",
+       "label": "Temperature",
+       "source": {
+        "kind": "sensor",
+        "sensor": "temperature"
+       }
+      },
+      {
+       "id": "light",
+       "label": "Light",
+       "source": {
+        "kind": "sensor",
+        "sensor": "light"
+       }
+      },
+      {
+       "id": "ai",
+       "label": "AI says",
+       "source": {
+        "kind": "prediction"
+       }
+      },
+      {
+       "id": "pump",
+       "label": "Pump",
+       "source": {
+        "kind": "actuator",
+        "device": "pump"
+       }
+      },
+      {
+       "id": "robot",
+       "label": "Garden robot",
+       "source": {
+        "kind": "robot",
+        "field": "state"
+       }
+      }
+     ],
+     "controls": [
+      {
+       "id": "soil-slider",
+       "label": "Dry ↔ wet soil",
+       "kind": "slider",
+       "condition": "soil",
+       "min": 0,
+       "max": 100
+      }
+     ],
+     "speeds": [
+      1,
+      5,
+      10
+     ],
+     "views": [
+      "robot-map"
+     ]
+    }
+   },
+   "pf1": "4cbed4ec30348f92",
+   "pf2": "4cbed4ec30348f92",
+   "canonicalPf2": "{\"ai\":{\"dataset\":{\"builtin\":\"garden\"},\"inputs\":{\"Light\":\"light\",\"Soil Moisture\":\"soil\",\"Temperature\":\"temperature\"},\"labels\":{\"needs_water\":\"needs water\",\"ok\":\"all good\"},\"modelType\":\"decision-tree\",\"name\":\"Plant condition AI\"},\"challenge\":{\"criteria\":[{\"id\":\"ai-says-water\",\"kind\":\"event\",\"label\":\"The AI decides the plants need water\",\"type\":\"ai.prediction.completed\",\"where\":{\"prediction\":\"needs_water\"}},{\"after\":\"ai-says-water\",\"id\":\"pump-on\",\"kind\":\"event\",\"label\":\"The pump turns on by itself\",\"type\":\"iot.device.stateChanged\",\"where\":{\"device\":\"pump\",\"on\":true}},{\"after\":\"ai-says-water\",\"id\":\"robot-goes\",\"kind\":\"event\",\"label\":\"The garden robot drives out by itself\",\"type\":\"robot.state.changed\",\"where\":{\"state\":\"moving\"}},{\"after\":\"pump-on\",\"id\":\"pump-off\",\"kind\":\"event\",\"label\":\"The pump turns off again when the soil is wet\",\"type\":\"iot.device.stateChanged\",\"where\":{\"device\":\"pump\",\"on\":false}},{\"from\":\"ai.prediction.completed\",\"id\":\"robot-connected\",\"kind\":\"connection\",\"label\":\"A connection sends the robot\",\"to\":\"robot.move\"}],\"goal\":\"Let the soil dry out: the AI must notice, the pump must water, the robot must go out to the plants, and everything must rest again once the soil is wet.\",\"hints\":[{\"text\":\"Press Run, then drag the soil slider down to make the soil dry. Watch the AI answer, the pump and the robot map.\"},{\"afterSeconds\":20,\"text\":\"Open Connections: two connections listen for “needs water” — one for the pump, one for the robot.\"},{\"afterSeconds\":45,\"text\":\"Keep it running at a faster speed: the pump waters the soil, and once it is over 50% the pump and the robot stop.\"}],\"id\":\"garden-guardian\",\"title\":\"Guard the garden\"},\"connections\":[{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"pump-on-when-dry\",\"to\":{\"payload\":{\"actuator\":\"pump\",\"on\":true},\"target\":\"iot\",\"type\":\"iot.actuator.set\"},\"when\":{\"equals\":\"needs_water\",\"field\":\"prediction\"}},{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"robot-goes-to-plants\",\"to\":{\"payload\":{\"direction\":\"forward\",\"speed\":40},\"target\":\"robotics\",\"type\":\"robot.move\"},\"when\":{\"equals\":\"needs_water\",\"field\":\"prediction\"}},{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"pump-off-when-wet\",\"to\":{\"payload\":{\"actuator\":\"pump\",\"on\":false},\"target\":\"iot\",\"type\":\"iot.actuator.set\"},\"when\":[{\"equals\":\"ok\",\"field\":\"prediction\"},{\"above\":50,\"field\":\"inputs.Soil Moisture\"}]},{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"robot-rests-when-wet\",\"to\":{\"target\":\"robotics\",\"type\":\"robot.stop\"},\"when\":[{\"equals\":\"ok\",\"field\":\"prediction\"},{\"above\":50,\"field\":\"inputs.Soil Moisture\"}]},{\"from\":{\"type\":\"robot.obstacle.detected\"},\"id\":\"bump-reflex\",\"to\":{\"payload\":{\"angle\":90,\"direction\":\"right\",\"speed\":40},\"target\":\"robotics\",\"type\":\"robot.turn\"},\"when\":{\"equals\":true,\"field\":\"collided\"}}],\"iot\":{\"project\":{\"conditions\":{\"button\":false,\"distance\":120,\"gas\":80,\"humidity\":55,\"light\":65,\"motion\":false,\"soil\":70,\"temperature\":26,\"water\":70},\"devices\":[{\"actuators\":[{\"id\":\"device-1-pump\",\"state\":{\"angle\":90,\"level\":100,\"on\":false,\"tone\":0},\"type\":\"pump\"}],\"connected\":true,\"id\":\"device-1\",\"kind\":\"microcontroller\",\"name\":\"Garden controller\",\"sensors\":[{\"id\":\"device-1-soil\",\"type\":\"soil\",\"value\":70},{\"id\":\"device-1-temperature\",\"type\":\"temperature\",\"value\":26},{\"id\":\"device-1-light\",\"type\":\"light\",\"value\":65}],\"status\":\"online\"}],\"feedback\":true,\"mode\":\"manual\",\"name\":\"Smart garden\",\"topics\":[],\"version\":1},\"world\":[{\"condition\":\"soil\",\"id\":\"soil-dries\",\"min\":0,\"perSecond\":-1.5,\"type\":\"drift\"}]},\"modules\":[\"web\",\"robotics\",\"ai\",\"iot\"],\"panel\":{\"controls\":[{\"condition\":\"soil\",\"id\":\"soil-slider\",\"kind\":\"slider\",\"label\":\"Dry ↔ wet soil\",\"max\":100,\"min\":0}],\"readouts\":[{\"id\":\"soil\",\"label\":\"IoT soil sensor\",\"source\":{\"kind\":\"sensor\",\"sensor\":\"soil\"}},{\"id\":\"temperature\",\"label\":\"Temperature\",\"source\":{\"kind\":\"sensor\",\"sensor\":\"temperature\"}},{\"id\":\"light\",\"label\":\"Light\",\"source\":{\"kind\":\"sensor\",\"sensor\":\"light\"}},{\"id\":\"ai\",\"label\":\"AI says\",\"source\":{\"kind\":\"prediction\"}},{\"id\":\"pump\",\"label\":\"Pump\",\"source\":{\"device\":\"pump\",\"kind\":\"actuator\"}},{\"id\":\"robot\",\"label\":\"Garden robot\",\"source\":{\"field\":\"state\",\"kind\":\"robot\"}}],\"speeds\":[1,5,10],\"title\":\"Garden Guardian\",\"views\":[\"robot-map\"]},\"robotics\":{\"driver\":\"simulation\",\"environment\":\"farm\",\"start\":{\"rotation\":270,\"x\":330,\"y\":290}}}"
+  },
+  {
+   "name": "connections in another order (ordered)",
+   "definition": {
+    "schemaVersion": 1,
+    "scenario": "smart-garden-guardian",
+    "brief": {
+     "description": "A garden that looks after itself. Sensors measure the soil, an AI decides whether the plants need water, a pump waters them and a robot goes out to check on them.",
+     "objectives": [
+      "Measure soil moisture, temperature and light with IoT sensors",
+      "Train an AI to tell when the plants need water",
+      "Switch the pump on and off automatically",
+      "Send the garden robot out when the plants are thirsty"
+     ],
+     "category": "environment"
+    },
+    "modules": [
+     "iot",
+     "ai",
+     "robotics",
+     "web"
+    ],
+    "iot": {
+     "project": {
+      "version": 1,
+      "name": "Smart garden",
+      "devices": [
+       {
+        "id": "device-1",
+        "name": "Garden controller",
+        "kind": "microcontroller",
+        "sensors": [
+         {
+          "id": "device-1-soil",
+          "type": "soil",
+          "value": 70
+         },
+         {
+          "id": "device-1-temperature",
+          "type": "temperature",
+          "value": 26
+         },
+         {
+          "id": "device-1-light",
+          "type": "light",
+          "value": 65
+         }
+        ],
+        "actuators": [
+         {
+          "id": "device-1-pump",
+          "type": "pump",
+          "state": {
+           "on": false,
+           "level": 100,
+           "angle": 90,
+           "tone": 0
+          }
+         }
+        ],
+        "connected": true,
+        "status": "online"
+       }
+      ],
+      "conditions": {
+       "temperature": 26,
+       "humidity": 55,
+       "light": 65,
+       "motion": false,
+       "distance": 120,
+       "soil": 70,
+       "gas": 80,
+       "water": 70,
+       "button": false
+      },
+      "mode": "manual",
+      "feedback": true,
+      "topics": []
+     },
+     "world": [
+      {
+       "id": "soil-dries",
+       "type": "drift",
+       "condition": "soil",
+       "perSecond": -1.5,
+       "min": 0
+      }
+     ]
+    },
+    "ai": {
+     "name": "Plant condition AI",
+     "dataset": {
+      "builtin": "garden"
+     },
+     "modelType": "decision-tree",
+     "inputs": {
+      "Soil Moisture": "soil",
+      "Temperature": "temperature",
+      "Light": "light"
+     },
+     "labels": {
+      "needs_water": "needs water",
+      "ok": "all good"
+     }
+    },
+    "robotics": {
+     "environment": "farm",
+     "start": {
+      "x": 330,
+      "y": 290,
+      "rotation": 270
+     },
+     "driver": "simulation"
+    },
+    "connections": [
+     {
+      "id": "bump-reflex",
+      "label": "When the robot bumps into something, turn right a quarter turn",
+      "from": {
+       "type": "robot.obstacle.detected"
+      },
+      "when": {
+       "field": "collided",
+       "equals": true
+      },
+      "to": {
+       "target": "robotics",
+       "type": "robot.turn",
+       "payload": {
+        "direction": "right",
+        "speed": 40,
+        "angle": 90
+       }
+      }
+     },
+     {
+      "id": "robot-rests-when-wet",
+      "label": "When the AI says all is good and the soil is over 50%, the robot stops",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": [
+       {
+        "field": "prediction",
+        "equals": "ok"
+       },
+       {
+        "field": "inputs.Soil Moisture",
+        "above": 50
+       }
+      ],
+      "to": {
+       "target": "robotics",
+       "type": "robot.stop"
+      }
+     },
+     {
+      "id": "pump-off-when-wet",
+      "label": "When the AI says all is good and the soil is over 50%, turn the pump off",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": [
+       {
+        "field": "prediction",
+        "equals": "ok"
+       },
+       {
+        "field": "inputs.Soil Moisture",
+        "above": 50
+       }
+      ],
+      "to": {
+       "target": "iot",
+       "type": "iot.actuator.set",
+       "payload": {
+        "actuator": "pump",
+        "on": false
+       }
+      }
+     },
+     {
+      "id": "robot-goes-to-plants",
+      "label": "When the AI says the plants need water, send the garden robot out to them",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": {
+       "field": "prediction",
+       "equals": "needs_water"
+      },
+      "to": {
+       "target": "robotics",
+       "type": "robot.move",
+       "payload": {
+        "direction": "forward",
+        "speed": 40
+       }
+      }
+     },
+     {
+      "id": "pump-on-when-dry",
+      "label": "When the AI says the plants need water, turn the pump on",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": {
+       "field": "prediction",
+       "equals": "needs_water"
+      },
+      "to": {
+       "target": "iot",
+       "type": "iot.actuator.set",
+       "payload": {
+        "actuator": "pump",
+        "on": true
+       }
+      }
+     }
+    ],
+    "challenge": {
+     "id": "garden-guardian",
+     "title": "Guard the garden",
+     "goal": "Let the soil dry out: the AI must notice, the pump must water, the robot must go out to the plants, and everything must rest again once the soil is wet.",
+     "criteria": [
+      {
+       "id": "ai-says-water",
+       "label": "The AI decides the plants need water",
+       "kind": "event",
+       "type": "ai.prediction.completed",
+       "where": {
+        "prediction": "needs_water"
+       }
+      },
+      {
+       "id": "pump-on",
+       "label": "The pump turns on by itself",
+       "kind": "event",
+       "type": "iot.device.stateChanged",
+       "where": {
+        "device": "pump",
+        "on": true
+       },
+       "after": "ai-says-water"
+      },
+      {
+       "id": "robot-goes",
+       "label": "The garden robot drives out by itself",
+       "kind": "event",
+       "type": "robot.state.changed",
+       "where": {
+        "state": "moving"
+       },
+       "after": "ai-says-water"
+      },
+      {
+       "id": "pump-off",
+       "label": "The pump turns off again when the soil is wet",
+       "kind": "event",
+       "type": "iot.device.stateChanged",
+       "where": {
+        "device": "pump",
+        "on": false
+       },
+       "after": "pump-on"
+      },
+      {
+       "id": "robot-connected",
+       "label": "A connection sends the robot",
+       "kind": "connection",
+       "from": "ai.prediction.completed",
+       "to": "robot.move"
+      }
+     ],
+     "hints": [
+      {
+       "text": "Press Run, then drag the soil slider down to make the soil dry. Watch the AI answer, the pump and the robot map."
+      },
+      {
+       "text": "Open Connections: two connections listen for “needs water” — one for the pump, one for the robot.",
+       "afterSeconds": 20
+      },
+      {
+       "text": "Keep it running at a faster speed: the pump waters the soil, and once it is over 50% the pump and the robot stop.",
+       "afterSeconds": 45
+      }
+     ]
+    },
+    "panel": {
+     "title": "Garden Guardian",
+     "readouts": [
+      {
+       "id": "soil",
+       "label": "IoT soil sensor",
+       "source": {
+        "kind": "sensor",
+        "sensor": "soil"
+       }
+      },
+      {
+       "id": "temperature",
+       "label": "Temperature",
+       "source": {
+        "kind": "sensor",
+        "sensor": "temperature"
+       }
+      },
+      {
+       "id": "light",
+       "label": "Light",
+       "source": {
+        "kind": "sensor",
+        "sensor": "light"
+       }
+      },
+      {
+       "id": "ai",
+       "label": "AI says",
+       "source": {
+        "kind": "prediction"
+       }
+      },
+      {
+       "id": "pump",
+       "label": "Pump",
+       "source": {
+        "kind": "actuator",
+        "device": "pump"
+       }
+      },
+      {
+       "id": "robot",
+       "label": "Garden robot",
+       "source": {
+        "kind": "robot",
+        "field": "state"
+       }
+      }
+     ],
+     "controls": [
+      {
+       "id": "soil-slider",
+       "label": "Dry ↔ wet soil",
+       "kind": "slider",
+       "condition": "soil",
+       "min": 0,
+       "max": 100
+      }
+     ],
+     "speeds": [
+      1,
+      5,
+      10
+     ],
+     "views": [
+      "robot-map"
+     ]
+    }
+   },
+   "pf1": "0c79482c82598452",
+   "pf2": "0c79482c82598452",
+   "canonicalPf2": "{\"ai\":{\"dataset\":{\"builtin\":\"garden\"},\"inputs\":{\"Light\":\"light\",\"Soil Moisture\":\"soil\",\"Temperature\":\"temperature\"},\"labels\":{\"needs_water\":\"needs water\",\"ok\":\"all good\"},\"modelType\":\"decision-tree\",\"name\":\"Plant condition AI\"},\"challenge\":{\"criteria\":[{\"id\":\"ai-says-water\",\"kind\":\"event\",\"label\":\"The AI decides the plants need water\",\"type\":\"ai.prediction.completed\",\"where\":{\"prediction\":\"needs_water\"}},{\"after\":\"ai-says-water\",\"id\":\"pump-on\",\"kind\":\"event\",\"label\":\"The pump turns on by itself\",\"type\":\"iot.device.stateChanged\",\"where\":{\"device\":\"pump\",\"on\":true}},{\"after\":\"ai-says-water\",\"id\":\"robot-goes\",\"kind\":\"event\",\"label\":\"The garden robot drives out by itself\",\"type\":\"robot.state.changed\",\"where\":{\"state\":\"moving\"}},{\"after\":\"pump-on\",\"id\":\"pump-off\",\"kind\":\"event\",\"label\":\"The pump turns off again when the soil is wet\",\"type\":\"iot.device.stateChanged\",\"where\":{\"device\":\"pump\",\"on\":false}},{\"from\":\"ai.prediction.completed\",\"id\":\"robot-connected\",\"kind\":\"connection\",\"label\":\"A connection sends the robot\",\"to\":\"robot.move\"}],\"goal\":\"Let the soil dry out: the AI must notice, the pump must water, the robot must go out to the plants, and everything must rest again once the soil is wet.\",\"hints\":[{\"text\":\"Press Run, then drag the soil slider down to make the soil dry. Watch the AI answer, the pump and the robot map.\"},{\"afterSeconds\":20,\"text\":\"Open Connections: two connections listen for “needs water” — one for the pump, one for the robot.\"},{\"afterSeconds\":45,\"text\":\"Keep it running at a faster speed: the pump waters the soil, and once it is over 50% the pump and the robot stop.\"}],\"id\":\"garden-guardian\",\"title\":\"Guard the garden\"},\"connections\":[{\"from\":{\"type\":\"robot.obstacle.detected\"},\"id\":\"bump-reflex\",\"to\":{\"payload\":{\"angle\":90,\"direction\":\"right\",\"speed\":40},\"target\":\"robotics\",\"type\":\"robot.turn\"},\"when\":{\"equals\":true,\"field\":\"collided\"}},{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"robot-rests-when-wet\",\"to\":{\"target\":\"robotics\",\"type\":\"robot.stop\"},\"when\":[{\"equals\":\"ok\",\"field\":\"prediction\"},{\"above\":50,\"field\":\"inputs.Soil Moisture\"}]},{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"pump-off-when-wet\",\"to\":{\"payload\":{\"actuator\":\"pump\",\"on\":false},\"target\":\"iot\",\"type\":\"iot.actuator.set\"},\"when\":[{\"equals\":\"ok\",\"field\":\"prediction\"},{\"above\":50,\"field\":\"inputs.Soil Moisture\"}]},{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"robot-goes-to-plants\",\"to\":{\"payload\":{\"direction\":\"forward\",\"speed\":40},\"target\":\"robotics\",\"type\":\"robot.move\"},\"when\":{\"equals\":\"needs_water\",\"field\":\"prediction\"}},{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"pump-on-when-dry\",\"to\":{\"payload\":{\"actuator\":\"pump\",\"on\":true},\"target\":\"iot\",\"type\":\"iot.actuator.set\"},\"when\":{\"equals\":\"needs_water\",\"field\":\"prediction\"}}],\"iot\":{\"project\":{\"conditions\":{\"button\":false,\"distance\":120,\"gas\":80,\"humidity\":55,\"light\":65,\"motion\":false,\"soil\":70,\"temperature\":26,\"water\":70},\"devices\":[{\"actuators\":[{\"id\":\"device-1-pump\",\"state\":{\"angle\":90,\"level\":100,\"on\":false,\"tone\":0},\"type\":\"pump\"}],\"connected\":true,\"id\":\"device-1\",\"kind\":\"microcontroller\",\"name\":\"Garden controller\",\"sensors\":[{\"id\":\"device-1-soil\",\"type\":\"soil\",\"value\":70},{\"id\":\"device-1-temperature\",\"type\":\"temperature\",\"value\":26},{\"id\":\"device-1-light\",\"type\":\"light\",\"value\":65}],\"status\":\"online\"}],\"feedback\":true,\"mode\":\"manual\",\"name\":\"Smart garden\",\"topics\":[],\"version\":1},\"world\":[{\"condition\":\"soil\",\"id\":\"soil-dries\",\"min\":0,\"perSecond\":-1.5,\"type\":\"drift\"}]},\"modules\":[\"iot\",\"ai\",\"robotics\",\"web\"],\"panel\":{\"controls\":[{\"condition\":\"soil\",\"id\":\"soil-slider\",\"kind\":\"slider\",\"label\":\"Dry ↔ wet soil\",\"max\":100,\"min\":0}],\"readouts\":[{\"id\":\"soil\",\"label\":\"IoT soil sensor\",\"source\":{\"kind\":\"sensor\",\"sensor\":\"soil\"}},{\"id\":\"temperature\",\"label\":\"Temperature\",\"source\":{\"kind\":\"sensor\",\"sensor\":\"temperature\"}},{\"id\":\"light\",\"label\":\"Light\",\"source\":{\"kind\":\"sensor\",\"sensor\":\"light\"}},{\"id\":\"ai\",\"label\":\"AI says\",\"source\":{\"kind\":\"prediction\"}},{\"id\":\"pump\",\"label\":\"Pump\",\"source\":{\"device\":\"pump\",\"kind\":\"actuator\"}},{\"id\":\"robot\",\"label\":\"Garden robot\",\"source\":{\"field\":\"state\",\"kind\":\"robot\"}}],\"speeds\":[1,5,10],\"title\":\"Garden Guardian\",\"views\":[\"robot-map\"]},\"robotics\":{\"driver\":\"simulation\",\"environment\":\"farm\",\"start\":{\"rotation\":270,\"x\":330,\"y\":290}}}"
+  },
+  {
+   "name": "a zone's devices in another order (shown in that order: ordered)",
+   "definition": {
+    "schemaVersion": 3,
+    "modules": [
+     "web",
+     "ai",
+     "iot"
+    ],
+    "connections": [],
+    "iot": {
+     "project": {
+      "version": 1,
+      "name": "IoT devices",
+      "devices": [
+       {
+        "id": "dev-mwvbz02s1",
+        "name": "Field board",
+        "kind": "microcontroller",
+        "connected": true,
+        "status": "online",
+        "sensors": [
+         {
+          "id": "sen-mwvbz02t2",
+          "type": "soil",
+          "value": 50
+         },
+         {
+          "id": "sen-mwvbz02u3",
+          "type": "temperature",
+          "value": 25
+         }
+        ],
+        "actuators": [
+         {
+          "id": "act-mwvbz02v4",
+          "type": "pump",
+          "state": {
+           "on": false,
+           "level": 100,
+           "angle": 90,
+           "tone": 0
+          }
+         }
+        ]
+       }
+      ],
+      "conditions": {
+       "temperature": 25,
+       "humidity": 55,
+       "light": 60,
+       "motion": false,
+       "distance": 120,
+       "soil": 50,
+       "gas": 80,
+       "water": 70,
+       "button": false
+      },
+      "mode": "manual",
+      "feedback": true,
+      "topics": []
+     },
+     "world": [
+      {
+       "id": "dry",
+       "type": "drift",
+       "condition": "soil",
+       "perSecond": -1,
+       "min": 0,
+       "zone": "field"
+      }
+     ]
+    },
+    "ai": {
+     "name": "Garden AI",
+     "dataset": {
+      "builtin": "garden"
+     },
+     "modelType": "decision-tree",
+     "inputs": {
+      "Soil Moisture": "soil",
+      "Temperature": "temperature"
+     }
+    },
+    "world": {
+     "zones": [
+      {
+       "id": "field",
+       "name": "Field",
+       "conditions": {
+        "soil": 66,
+        "temperature": 25
+       },
+       "devices": [
+        "dev-extra",
+        "dev-mwvbz02s1"
+       ]
+      }
+     ]
+    },
+    "controllers": [
+     {
+      "id": "keep-the-soil-moist",
+      "name": "Keep the soil moist",
+      "goal": {
+       "kind": "keep",
+       "sensor": "soil",
+       "min": 40,
+       "max": 60,
+       "direction": "raise",
+       "zone": "field"
+      },
+      "gate": {
+       "answer": "needs_water",
+       "minConfidence": 0.7
+      },
+      "act": [
+       {
+        "target": "iot",
+        "type": "iot.actuator.set",
+        "payload": {
+         "actuator": "pump",
+         "on": true
+        }
+       }
+      ],
+      "stop": [
+       {
+        "target": "iot",
+        "type": "iot.actuator.set",
+        "payload": {
+         "actuator": "pump",
+         "on": false
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "pf1": "29a040ee58cf3f18",
+   "pf2": "29a040ee58cf3f18",
+   "canonicalPf2": "{\"ai\":{\"dataset\":{\"builtin\":\"garden\"},\"inputs\":{\"Soil Moisture\":\"soil\",\"Temperature\":\"temperature\"},\"modelType\":\"decision-tree\",\"name\":\"Garden AI\"},\"connections\":[],\"controllers\":[{\"act\":[{\"payload\":{\"actuator\":\"pump\",\"on\":true},\"target\":\"iot\",\"type\":\"iot.actuator.set\"}],\"gate\":{\"answer\":\"needs_water\",\"minConfidence\":0.7},\"goal\":{\"direction\":\"raise\",\"kind\":\"keep\",\"max\":60,\"min\":40,\"sensor\":\"soil\",\"zone\":\"field\"},\"id\":\"keep-the-soil-moist\",\"name\":\"Keep the soil moist\",\"stop\":[{\"payload\":{\"actuator\":\"pump\",\"on\":false},\"target\":\"iot\",\"type\":\"iot.actuator.set\"}]}],\"iot\":{\"project\":{\"conditions\":{\"button\":false,\"distance\":120,\"gas\":80,\"humidity\":55,\"light\":60,\"motion\":false,\"soil\":50,\"temperature\":25,\"water\":70},\"devices\":[{\"actuators\":[{\"id\":\"act-mwvbz02v4\",\"state\":{\"angle\":90,\"level\":100,\"on\":false,\"tone\":0},\"type\":\"pump\"}],\"connected\":true,\"id\":\"dev-mwvbz02s1\",\"kind\":\"microcontroller\",\"name\":\"Field board\",\"sensors\":[{\"id\":\"sen-mwvbz02t2\",\"type\":\"soil\",\"value\":50},{\"id\":\"sen-mwvbz02u3\",\"type\":\"temperature\",\"value\":25}],\"status\":\"online\"}],\"feedback\":true,\"mode\":\"manual\",\"name\":\"IoT devices\",\"topics\":[],\"version\":1},\"world\":[{\"condition\":\"soil\",\"id\":\"dry\",\"min\":0,\"perSecond\":-1,\"type\":\"drift\",\"zone\":\"field\"}]},\"modules\":[\"web\",\"ai\",\"iot\"],\"world\":{\"zones\":[{\"conditions\":{\"soil\":66,\"temperature\":25},\"devices\":[\"dev-extra\",\"dev-mwvbz02s1\"],\"id\":\"field\",\"name\":\"Field\"}]}}"
+  },
+  {
+   "name": "the same zone devices, in the stored order",
+   "definition": {
+    "schemaVersion": 3,
+    "modules": [
+     "web",
+     "ai",
+     "iot"
+    ],
+    "connections": [],
+    "iot": {
+     "project": {
+      "version": 1,
+      "name": "IoT devices",
+      "devices": [
+       {
+        "id": "dev-mwvbz02s1",
+        "name": "Field board",
+        "kind": "microcontroller",
+        "connected": true,
+        "status": "online",
+        "sensors": [
+         {
+          "id": "sen-mwvbz02t2",
+          "type": "soil",
+          "value": 50
+         },
+         {
+          "id": "sen-mwvbz02u3",
+          "type": "temperature",
+          "value": 25
+         }
+        ],
+        "actuators": [
+         {
+          "id": "act-mwvbz02v4",
+          "type": "pump",
+          "state": {
+           "on": false,
+           "level": 100,
+           "angle": 90,
+           "tone": 0
+          }
+         }
+        ]
+       }
+      ],
+      "conditions": {
+       "temperature": 25,
+       "humidity": 55,
+       "light": 60,
+       "motion": false,
+       "distance": 120,
+       "soil": 50,
+       "gas": 80,
+       "water": 70,
+       "button": false
+      },
+      "mode": "manual",
+      "feedback": true,
+      "topics": []
+     },
+     "world": [
+      {
+       "id": "dry",
+       "type": "drift",
+       "condition": "soil",
+       "perSecond": -1,
+       "min": 0,
+       "zone": "field"
+      }
+     ]
+    },
+    "ai": {
+     "name": "Garden AI",
+     "dataset": {
+      "builtin": "garden"
+     },
+     "modelType": "decision-tree",
+     "inputs": {
+      "Soil Moisture": "soil",
+      "Temperature": "temperature"
+     }
+    },
+    "world": {
+     "zones": [
+      {
+       "id": "field",
+       "name": "Field",
+       "conditions": {
+        "soil": 66,
+        "temperature": 25
+       },
+       "devices": [
+        "dev-mwvbz02s1",
+        "dev-extra"
+       ]
+      }
+     ]
+    },
+    "controllers": [
+     {
+      "id": "keep-the-soil-moist",
+      "name": "Keep the soil moist",
+      "goal": {
+       "kind": "keep",
+       "sensor": "soil",
+       "min": 40,
+       "max": 60,
+       "direction": "raise",
+       "zone": "field"
+      },
+      "gate": {
+       "answer": "needs_water",
+       "minConfidence": 0.7
+      },
+      "act": [
+       {
+        "target": "iot",
+        "type": "iot.actuator.set",
+        "payload": {
+         "actuator": "pump",
+         "on": true
+        }
+       }
+      ],
+      "stop": [
+       {
+        "target": "iot",
+        "type": "iot.actuator.set",
+        "payload": {
+         "actuator": "pump",
+         "on": false
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "pf1": "cd6ee29e9fed9d98",
+   "pf2": "cd6ee29e9fed9d98",
+   "canonicalPf2": "{\"ai\":{\"dataset\":{\"builtin\":\"garden\"},\"inputs\":{\"Soil Moisture\":\"soil\",\"Temperature\":\"temperature\"},\"modelType\":\"decision-tree\",\"name\":\"Garden AI\"},\"connections\":[],\"controllers\":[{\"act\":[{\"payload\":{\"actuator\":\"pump\",\"on\":true},\"target\":\"iot\",\"type\":\"iot.actuator.set\"}],\"gate\":{\"answer\":\"needs_water\",\"minConfidence\":0.7},\"goal\":{\"direction\":\"raise\",\"kind\":\"keep\",\"max\":60,\"min\":40,\"sensor\":\"soil\",\"zone\":\"field\"},\"id\":\"keep-the-soil-moist\",\"name\":\"Keep the soil moist\",\"stop\":[{\"payload\":{\"actuator\":\"pump\",\"on\":false},\"target\":\"iot\",\"type\":\"iot.actuator.set\"}]}],\"iot\":{\"project\":{\"conditions\":{\"button\":false,\"distance\":120,\"gas\":80,\"humidity\":55,\"light\":60,\"motion\":false,\"soil\":50,\"temperature\":25,\"water\":70},\"devices\":[{\"actuators\":[{\"id\":\"act-mwvbz02v4\",\"state\":{\"angle\":90,\"level\":100,\"on\":false,\"tone\":0},\"type\":\"pump\"}],\"connected\":true,\"id\":\"dev-mwvbz02s1\",\"kind\":\"microcontroller\",\"name\":\"Field board\",\"sensors\":[{\"id\":\"sen-mwvbz02t2\",\"type\":\"soil\",\"value\":50},{\"id\":\"sen-mwvbz02u3\",\"type\":\"temperature\",\"value\":25}],\"status\":\"online\"}],\"feedback\":true,\"mode\":\"manual\",\"name\":\"IoT devices\",\"topics\":[],\"version\":1},\"world\":[{\"condition\":\"soil\",\"id\":\"dry\",\"min\":0,\"perSecond\":-1,\"type\":\"drift\",\"zone\":\"field\"}]},\"modules\":[\"web\",\"ai\",\"iot\"],\"world\":{\"zones\":[{\"conditions\":{\"soil\":66,\"temperature\":25},\"devices\":[\"dev-mwvbz02s1\",\"dev-extra\"],\"id\":\"field\",\"name\":\"Field\"}]}}"
+  },
+  {
+   "name": "no IoT simulator settings",
+   "definition": {
+    "schemaVersion": 1,
+    "scenario": "smart-garden-guardian",
+    "brief": {
+     "description": "A garden that looks after itself. Sensors measure the soil, an AI decides whether the plants need water, a pump waters them and a robot goes out to check on them.",
+     "objectives": [
+      "Measure soil moisture, temperature and light with IoT sensors",
+      "Train an AI to tell when the plants need water",
+      "Switch the pump on and off automatically",
+      "Send the garden robot out when the plants are thirsty"
+     ],
+     "category": "environment"
+    },
+    "modules": [
+     "iot",
+     "ai",
+     "robotics",
+     "web"
+    ],
+    "ai": {
+     "name": "Plant condition AI",
+     "dataset": {
+      "builtin": "garden"
+     },
+     "modelType": "decision-tree",
+     "inputs": {
+      "Soil Moisture": "soil",
+      "Temperature": "temperature",
+      "Light": "light"
+     },
+     "labels": {
+      "needs_water": "needs water",
+      "ok": "all good"
+     }
+    },
+    "robotics": {
+     "environment": "farm",
+     "start": {
+      "x": 330,
+      "y": 290,
+      "rotation": 270
+     },
+     "driver": "simulation"
+    },
+    "connections": [
+     {
+      "id": "pump-on-when-dry",
+      "label": "When the AI says the plants need water, turn the pump on",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": {
+       "field": "prediction",
+       "equals": "needs_water"
+      },
+      "to": {
+       "target": "iot",
+       "type": "iot.actuator.set",
+       "payload": {
+        "actuator": "pump",
+        "on": true
+       }
+      }
+     },
+     {
+      "id": "robot-goes-to-plants",
+      "label": "When the AI says the plants need water, send the garden robot out to them",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": {
+       "field": "prediction",
+       "equals": "needs_water"
+      },
+      "to": {
+       "target": "robotics",
+       "type": "robot.move",
+       "payload": {
+        "direction": "forward",
+        "speed": 40
+       }
+      }
+     },
+     {
+      "id": "pump-off-when-wet",
+      "label": "When the AI says all is good and the soil is over 50%, turn the pump off",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": [
+       {
+        "field": "prediction",
+        "equals": "ok"
+       },
+       {
+        "field": "inputs.Soil Moisture",
+        "above": 50
+       }
+      ],
+      "to": {
+       "target": "iot",
+       "type": "iot.actuator.set",
+       "payload": {
+        "actuator": "pump",
+        "on": false
+       }
+      }
+     },
+     {
+      "id": "robot-rests-when-wet",
+      "label": "When the AI says all is good and the soil is over 50%, the robot stops",
+      "from": {
+       "type": "ai.prediction.completed"
+      },
+      "when": [
+       {
+        "field": "prediction",
+        "equals": "ok"
+       },
+       {
+        "field": "inputs.Soil Moisture",
+        "above": 50
+       }
+      ],
+      "to": {
+       "target": "robotics",
+       "type": "robot.stop"
+      }
+     },
+     {
+      "id": "bump-reflex",
+      "label": "When the robot bumps into something, turn right a quarter turn",
+      "from": {
+       "type": "robot.obstacle.detected"
+      },
+      "when": {
+       "field": "collided",
+       "equals": true
+      },
+      "to": {
+       "target": "robotics",
+       "type": "robot.turn",
+       "payload": {
+        "direction": "right",
+        "speed": 40,
+        "angle": 90
+       }
+      }
+     }
+    ],
+    "challenge": {
+     "id": "garden-guardian",
+     "title": "Guard the garden",
+     "goal": "Let the soil dry out: the AI must notice, the pump must water, the robot must go out to the plants, and everything must rest again once the soil is wet.",
+     "criteria": [
+      {
+       "id": "ai-says-water",
+       "label": "The AI decides the plants need water",
+       "kind": "event",
+       "type": "ai.prediction.completed",
+       "where": {
+        "prediction": "needs_water"
+       }
+      },
+      {
+       "id": "pump-on",
+       "label": "The pump turns on by itself",
+       "kind": "event",
+       "type": "iot.device.stateChanged",
+       "where": {
+        "device": "pump",
+        "on": true
+       },
+       "after": "ai-says-water"
+      },
+      {
+       "id": "robot-goes",
+       "label": "The garden robot drives out by itself",
+       "kind": "event",
+       "type": "robot.state.changed",
+       "where": {
+        "state": "moving"
+       },
+       "after": "ai-says-water"
+      },
+      {
+       "id": "pump-off",
+       "label": "The pump turns off again when the soil is wet",
+       "kind": "event",
+       "type": "iot.device.stateChanged",
+       "where": {
+        "device": "pump",
+        "on": false
+       },
+       "after": "pump-on"
+      },
+      {
+       "id": "robot-connected",
+       "label": "A connection sends the robot",
+       "kind": "connection",
+       "from": "ai.prediction.completed",
+       "to": "robot.move"
+      }
+     ],
+     "hints": [
+      {
+       "text": "Press Run, then drag the soil slider down to make the soil dry. Watch the AI answer, the pump and the robot map."
+      },
+      {
+       "text": "Open Connections: two connections listen for “needs water” — one for the pump, one for the robot.",
+       "afterSeconds": 20
+      },
+      {
+       "text": "Keep it running at a faster speed: the pump waters the soil, and once it is over 50% the pump and the robot stop.",
+       "afterSeconds": 45
+      }
+     ]
+    },
+    "panel": {
+     "title": "Garden Guardian",
+     "readouts": [
+      {
+       "id": "soil",
+       "label": "IoT soil sensor",
+       "source": {
+        "kind": "sensor",
+        "sensor": "soil"
+       }
+      },
+      {
+       "id": "temperature",
+       "label": "Temperature",
+       "source": {
+        "kind": "sensor",
+        "sensor": "temperature"
+       }
+      },
+      {
+       "id": "light",
+       "label": "Light",
+       "source": {
+        "kind": "sensor",
+        "sensor": "light"
+       }
+      },
+      {
+       "id": "ai",
+       "label": "AI says",
+       "source": {
+        "kind": "prediction"
+       }
+      },
+      {
+       "id": "pump",
+       "label": "Pump",
+       "source": {
+        "kind": "actuator",
+        "device": "pump"
+       }
+      },
+      {
+       "id": "robot",
+       "label": "Garden robot",
+       "source": {
+        "kind": "robot",
+        "field": "state"
+       }
+      }
+     ],
+     "controls": [
+      {
+       "id": "soil-slider",
+       "label": "Dry ↔ wet soil",
+       "kind": "slider",
+       "condition": "soil",
+       "min": 0,
+       "max": 100
+      }
+     ],
+     "speeds": [
+      1,
+      5,
+      10
+     ],
+     "views": [
+      "robot-map"
+     ]
+    }
+   },
+   "pf1": "91609dd5e0aaf731",
+   "pf2": "91609dd5e0aaf731",
+   "canonicalPf2": "{\"ai\":{\"dataset\":{\"builtin\":\"garden\"},\"inputs\":{\"Light\":\"light\",\"Soil Moisture\":\"soil\",\"Temperature\":\"temperature\"},\"labels\":{\"needs_water\":\"needs water\",\"ok\":\"all good\"},\"modelType\":\"decision-tree\",\"name\":\"Plant condition AI\"},\"challenge\":{\"criteria\":[{\"id\":\"ai-says-water\",\"kind\":\"event\",\"label\":\"The AI decides the plants need water\",\"type\":\"ai.prediction.completed\",\"where\":{\"prediction\":\"needs_water\"}},{\"after\":\"ai-says-water\",\"id\":\"pump-on\",\"kind\":\"event\",\"label\":\"The pump turns on by itself\",\"type\":\"iot.device.stateChanged\",\"where\":{\"device\":\"pump\",\"on\":true}},{\"after\":\"ai-says-water\",\"id\":\"robot-goes\",\"kind\":\"event\",\"label\":\"The garden robot drives out by itself\",\"type\":\"robot.state.changed\",\"where\":{\"state\":\"moving\"}},{\"after\":\"pump-on\",\"id\":\"pump-off\",\"kind\":\"event\",\"label\":\"The pump turns off again when the soil is wet\",\"type\":\"iot.device.stateChanged\",\"where\":{\"device\":\"pump\",\"on\":false}},{\"from\":\"ai.prediction.completed\",\"id\":\"robot-connected\",\"kind\":\"connection\",\"label\":\"A connection sends the robot\",\"to\":\"robot.move\"}],\"goal\":\"Let the soil dry out: the AI must notice, the pump must water, the robot must go out to the plants, and everything must rest again once the soil is wet.\",\"hints\":[{\"text\":\"Press Run, then drag the soil slider down to make the soil dry. Watch the AI answer, the pump and the robot map.\"},{\"afterSeconds\":20,\"text\":\"Open Connections: two connections listen for “needs water” — one for the pump, one for the robot.\"},{\"afterSeconds\":45,\"text\":\"Keep it running at a faster speed: the pump waters the soil, and once it is over 50% the pump and the robot stop.\"}],\"id\":\"garden-guardian\",\"title\":\"Guard the garden\"},\"connections\":[{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"pump-on-when-dry\",\"to\":{\"payload\":{\"actuator\":\"pump\",\"on\":true},\"target\":\"iot\",\"type\":\"iot.actuator.set\"},\"when\":{\"equals\":\"needs_water\",\"field\":\"prediction\"}},{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"robot-goes-to-plants\",\"to\":{\"payload\":{\"direction\":\"forward\",\"speed\":40},\"target\":\"robotics\",\"type\":\"robot.move\"},\"when\":{\"equals\":\"needs_water\",\"field\":\"prediction\"}},{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"pump-off-when-wet\",\"to\":{\"payload\":{\"actuator\":\"pump\",\"on\":false},\"target\":\"iot\",\"type\":\"iot.actuator.set\"},\"when\":[{\"equals\":\"ok\",\"field\":\"prediction\"},{\"above\":50,\"field\":\"inputs.Soil Moisture\"}]},{\"from\":{\"type\":\"ai.prediction.completed\"},\"id\":\"robot-rests-when-wet\",\"to\":{\"target\":\"robotics\",\"type\":\"robot.stop\"},\"when\":[{\"equals\":\"ok\",\"field\":\"prediction\"},{\"above\":50,\"field\":\"inputs.Soil Moisture\"}]},{\"from\":{\"type\":\"robot.obstacle.detected\"},\"id\":\"bump-reflex\",\"to\":{\"payload\":{\"angle\":90,\"direction\":\"right\",\"speed\":40},\"target\":\"robotics\",\"type\":\"robot.turn\"},\"when\":{\"equals\":true,\"field\":\"collided\"}}],\"modules\":[\"iot\",\"ai\",\"robotics\",\"web\"],\"panel\":{\"controls\":[{\"condition\":\"soil\",\"id\":\"soil-slider\",\"kind\":\"slider\",\"label\":\"Dry ↔ wet soil\",\"max\":100,\"min\":0}],\"readouts\":[{\"id\":\"soil\",\"label\":\"IoT soil sensor\",\"source\":{\"kind\":\"sensor\",\"sensor\":\"soil\"}},{\"id\":\"temperature\",\"label\":\"Temperature\",\"source\":{\"kind\":\"sensor\",\"sensor\":\"temperature\"}},{\"id\":\"light\",\"label\":\"Light\",\"source\":{\"kind\":\"sensor\",\"sensor\":\"light\"}},{\"id\":\"ai\",\"label\":\"AI says\",\"source\":{\"kind\":\"prediction\"}},{\"id\":\"pump\",\"label\":\"Pump\",\"source\":{\"device\":\"pump\",\"kind\":\"actuator\"}},{\"id\":\"robot\",\"label\":\"Garden robot\",\"source\":{\"field\":\"state\",\"kind\":\"robot\"}}],\"speeds\":[1,5,10],\"title\":\"Garden Guardian\",\"views\":[\"robot-map\"]},\"robotics\":{\"driver\":\"simulation\",\"environment\":\"farm\",\"start\":{\"rotation\":270,\"x\":330,\"y\":290}}}"
+  }
+ ]
+}

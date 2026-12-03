@@ -1,0 +1,777 @@
+// EduBot database schema (Phase 2). Started from docs/architecture/database/schema.prisma (the Phase 1 draft) and
+// validated against the implementation. Conventions:
+//   • ids are strings (prefix + random part); client-proposed ids are accepted when well-formed and unused (ADR-023).
+//   • createdAt / updatedAt everywhere; deletedAt only where soft deletion is part of the contract.
+//   • `revision` on everything that can be edited offline (optimistic concurrency, conflict-strategy.md).
+//   • Project content, dataset rows and experiment snapshots are validated JSON documents, never block tables.
+//   • Organization-owned rows carry organizationId with a composite FK to their parent's (id, organizationId).
+//   • onDelete: Restrict unless stated — hard deletes happen only in an explicit purge, in a fixed order.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────────────────────── enums ─────────────────────────────
+
+enum UserRole {
+  student
+  teacher
+  parent
+  content_author
+  platform_admin
+}
+
+enum OrgRole {
+  student
+  teacher
+  admin
+}
+
+enum OrganizationType {
+  school
+  university
+  stem_academy
+  ngo
+  training_center
+}
+
+enum ProjectType {
+  programming
+  ai
+  robotics
+  iot
+  combined
+}
+
+enum Visibility {
+  private
+  class
+  organization
+  public
+}
+
+enum MemberPermission {
+  editor
+  viewer
+}
+
+enum VersionKind {
+  checkpoint
+  restore
+  submission
+  conflict
+}
+
+enum SubmissionStatus {
+  submitted
+  reviewed
+}
+
+enum ChallengeArea {
+  ai
+  iot
+  robotics
+  project
+}
+
+enum Mastery {
+  emerging
+  developing
+  proficient
+  innovative
+}
+
+enum CredentialKind {
+  password
+  pin
+}
+
+enum SyncAction {
+  create
+  update
+  delete
+}
+
+enum FeedAction {
+  upsert
+  delete
+  revoked
+}
+
+enum CurriculumResourceType {
+  guide
+  workbook
+}
+
+enum CurriculumResourceStatus {
+  draft
+  submitted
+  approved
+  rejected
+  published
+}
+
+enum CurriculumResourceEvent {
+  created
+  updated
+  submitted
+  approved
+  rejected
+  published
+  unpublished
+  archived
+  restored
+}
+
+// ───────────────────────────── identity ─────────────────────────────
+
+model User {
+  id                      String    @id
+  displayName             String    @db.VarChar(60)
+  username                String?   @unique @db.VarChar(30)
+  email                   String?   @unique @db.VarChar(254)
+  emailVerifiedAt         DateTime?
+  color                   String    @db.VarChar(9)
+  role                    UserRole  @default(student)
+  band                    String?   @db.VarChar(1)
+  locale                  String?   @db.VarChar(10)
+  timeZone                String?   @db.VarChar(64)
+  /// Set for teacher-created classroom accounts: the organization that manages (and can reset) this account.
+  managedByOrganizationId String?
+  revision                Int       @default(1)
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+  deletedAt               DateTime?
+
+  managedBy                      Organization?                   @relation("ManagedAccounts", fields: [managedByOrganizationId], references: [id], onDelete: SetNull)
+  credentials                    Credential[]
+  sessions                       Session[]
+  memberships                    Membership[]
+  teaching                       ClassTeacher[]
+  enrollments                    Enrollment[]
+  projects                       Project[]                       @relation("ProjectOwner")
+  projectMembers                 ProjectMember[]
+  versionsCreated                ProjectVersion[]                @relation("VersionAuthor")
+  assignmentsMade                Assignment[]                    @relation("AssignmentAuthor")
+  submissions                    Submission[]                    @relation("SubmissionOwner")
+  reviews                        Submission[]                    @relation("SubmissionReviewer")
+  lessonProgress                 LessonProgress[]
+  activityDays                   ActivityDay[]
+  challengeProgress              ChallengeProgress[]
+  achievements                   UserAchievement[]
+  datasets                       Dataset[]
+  experiments                    Experiment[]
+  syncOperations                 SyncOperation[]
+  authoredResources              CurriculumResource[]            @relation("ResourceAuthor")
+  resourceRevisions              CurriculumResourceRevision[]    @relation("ResourceRevisionActor")
+  resourceEvents                 CurriculumResourceEventRecord[] @relation("ResourceEventActor")
+  platformManagerAssignment      PlatformManagerAssignment?      @relation("PlatformManagerUser")
+  platformManagerAssignmentsMade PlatformManagerAssignment[]     @relation("PlatformManagerAssigner")
+  approvedResources              CurriculumResource[]            @relation("ResourceApprover")
+  rejectedResources              CurriculumResource[]            @relation("ResourceRejector")
+  publishedResources             CurriculumResource[]            @relation("ResourcePublisher")
+
+  @@index([managedByOrganizationId])
+}
+
+/// Password or PIN hash (Argon2id). Separate from User so profile reads never load secrets.
+model Credential {
+  id             String         @id
+  userId         String
+  kind           CredentialKind
+  hash           String
+  failedAttempts Int            @default(0)
+  lockedUntil    DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kind])
+}
+
+/// A refresh-token family. Rotation replaces refreshTokenHash; reuse of an old token revokes the family.
+model Session {
+  id               String    @id
+  userId           String
+  familyId         String
+  refreshTokenHash String    @unique
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  userAgent        String?   @db.VarChar(200)
+  createdAt        DateTime  @default(now())
+  lastUsedAt       DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+}
+
+model Organization {
+  id           String           @id
+  name         String           @db.VarChar(80)
+  type         OrganizationType
+  country      String?          @db.VarChar(2)
+  /// Basis for processing learners' data (school consent etc.), recorded per organization (classroom-contract.md §6).
+  consentBasis String?          @db.VarChar(40)
+  /// IANA time zone used for report period boundaries (Phase 5.4, T5.4-3). Existing organizations default to UTC.
+  timeZone     String           @default("UTC") @db.VarChar(64)
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  deletedAt    DateTime?
+
+  memberships     Membership[]
+  classes         ClassRoom[]
+  assignments     Assignment[]
+  submissions     Submission[]
+  projects        Project[]
+  managedAccounts User[]                          @relation("ManagedAccounts")
+  resources       CurriculumResource[]
+  resourceEvents  CurriculumResourceEventRecord[]
+}
+
+model Membership {
+  id             String   @id
+  organizationId String
+  userId         String
+  role           OrgRole
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, userId])
+  @@index([userId])
+}
+
+model CurriculumResource {
+  id              String                   @id
+  type            CurriculumResourceType
+  unitId          String                   @db.VarChar(40)
+  organizationId  String
+  ownerId         String
+  title           String                   @db.VarChar(160)
+  content         Json
+  status          CurriculumResourceStatus @default(draft)
+  revision        Int                      @default(1)
+  createdAt       DateTime                 @default(now())
+  updatedAt       DateTime                 @updatedAt
+  deletedAt       DateTime?
+  approvedById    String?
+  approvedAt      DateTime?
+  rejectedById    String?
+  rejectedAt      DateTime?
+  rejectionReason String?                  @db.VarChar(2000)
+  publishedById   String?
+  publishedAt     DateTime?
+
+  organization Organization                    @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  owner        User                            @relation("ResourceAuthor", fields: [ownerId], references: [id], onDelete: Restrict)
+  approvedBy   User?                           @relation("ResourceApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+  rejectedBy   User?                           @relation("ResourceRejector", fields: [rejectedById], references: [id], onDelete: SetNull)
+  publishedBy  User?                           @relation("ResourcePublisher", fields: [publishedById], references: [id], onDelete: SetNull)
+  revisions    CurriculumResourceRevision[]
+  events       CurriculumResourceEventRecord[]
+
+  @@unique([id, organizationId])
+  @@index([organizationId, status, updatedAt(sort: Desc)])
+  @@index([ownerId, updatedAt(sort: Desc)])
+  @@index([unitId])
+}
+
+model CurriculumResourceRevision {
+  id         String                   @id
+  resourceId String
+  number     Int
+  status     CurriculumResourceStatus
+  event      CurriculumResourceEvent
+  title      String                   @db.VarChar(160)
+  content    Json
+  actorId    String
+  feedback   String?                  @db.VarChar(2000)
+  createdAt  DateTime                 @default(now())
+
+  resource CurriculumResource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  actor    User               @relation("ResourceRevisionActor", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@unique([resourceId, number])
+  @@index([resourceId, createdAt(sort: Desc)])
+}
+
+model CurriculumResourceEventRecord {
+  id             String                    @id
+  resourceId     String
+  organizationId String
+  event          CurriculumResourceEvent
+  fromStatus     CurriculumResourceStatus?
+  toStatus       CurriculumResourceStatus
+  actorId        String
+  feedback       String?                   @db.VarChar(2000)
+  createdAt      DateTime                  @default(now())
+
+  resource     CurriculumResource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  actor        User               @relation("ResourceEventActor", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([resourceId, createdAt(sort: Desc)])
+  @@index([organizationId, createdAt(sort: Desc)])
+}
+
+/// Explicit authority for curriculum approval/publication. This is separate from User.role.
+model PlatformManagerAssignment {
+  id           String    @id
+  userId       String    @unique
+  assignedById String
+  assignedAt   DateTime  @default(now())
+  revokedAt    DateTime?
+
+  user       User @relation("PlatformManagerUser", fields: [userId], references: [id], onDelete: Restrict)
+  assignedBy User @relation("PlatformManagerAssigner", fields: [assignedById], references: [id], onDelete: Restrict)
+
+  @@index([revokedAt])
+}
+
+model ClassRoom {
+  id                     String    @id
+  organizationId         String
+  name                   String    @db.VarChar(80)
+  grade                  String?   @db.VarChar(20)
+  joinCode               String    @unique @db.VarChar(12)
+  joinCodeEnabled        Boolean   @default(true)
+  classroomSignInEnabled Boolean   @default(false)
+  revision               Int       @default(1)
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+  archivedAt             DateTime?
+
+  organization Organization   @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  teachers     ClassTeacher[]
+  enrollments  Enrollment[]
+  assignments  Assignment[]
+  submissions  Submission[]
+  projects     Project[]
+
+  /// Model name ClassRoom matches the domain type (and avoids the reserved word `class`).
+  /// Target of composite FKs that keep children in the same organization.
+  @@unique([id, organizationId])
+  @@index([organizationId])
+}
+
+/// Replaces ClassRoom.teacherIds[].
+model ClassTeacher {
+  classId String
+  userId  String
+  addedAt DateTime @default(now())
+
+  classroom ClassRoom @relation(fields: [classId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([classId, userId])
+  @@index([userId])
+}
+
+/// Replaces ClassMembership. leftAt keeps history for submissions and class transfer.
+model Enrollment {
+  id        String    @id
+  classId   String
+  userId    String
+  createdAt DateTime  @default(now())
+  leftAt    DateTime?
+
+  classroom ClassRoom @relation(fields: [classId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([classId, userId])
+  @@index([userId])
+}
+
+// ───────────────────────────── projects ─────────────────────────────
+
+/// The one project model (ADR-011). Content and history are separate tables.
+model Project {
+  id             String      @id
+  ownerId        String
+  /// Optional: personal projects have neither organizationId nor classId.
+  organizationId String?
+  classId        String?
+  assignmentId   String?
+  name           String      @db.VarChar(100)
+  type           ProjectType
+  visibility     Visibility  @default(private)
+  scenario       String?     @db.VarChar(60)
+  currentVersion Int         @default(0)
+  revision       Int         @default(1)
+  everPreviewed  Boolean     @default(false)
+  isSample       Boolean     @default(false)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  deletedAt      DateTime?
+
+  owner             User                @relation("ProjectOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  organization      Organization?       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  /// Composite FK: a project's class must belong to the project's organization.
+  classroom         ClassRoom?          @relation(fields: [classId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  assignment        Assignment?         @relation("AssignmentProjects", fields: [assignmentId], references: [id], onDelete: SetNull)
+  content           ProjectContent?
+  members           ProjectMember[]
+  versions          ProjectVersion[]
+  submissions       Submission[]
+  challengeProgress ChallengeProgress[]
+  templateFor       Assignment[]        @relation("AssignmentTemplate")
+
+  @@index([ownerId, updatedAt(sort: Desc)])
+  @@index([classId])
+  @@index([assignmentId])
+  @@index([organizationId, visibility])
+}
+
+/// The current content document (project-contract.md §3). One row per project.
+model ProjectContent {
+  projectId     String   @id
+  kind          String   @db.VarChar(16) // combined · robotics · iot · ai
+  schemaVersion Int
+  document      Json
+  sizeBytes     Int
+  revision      Int      @default(1)
+  updatedAt     DateTime @updatedAt
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
+
+model ProjectMember {
+  projectId  String
+  userId     String
+  permission MemberPermission
+  addedAt    DateTime         @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, userId])
+  @@index([userId])
+}
+
+/// Immutable snapshots (project-versioning.md). Never updated.
+model ProjectVersion {
+  id            String      @id
+  projectId     String
+  number        Int
+  kind          VersionKind
+  label         String?     @db.VarChar(80)
+  content       Json
+  baseRevision  Int?
+  /// Rebuilt by a migration from data that had no real snapshot (e.g. a legacy hand-in).
+  reconstructed Boolean     @default(false)
+  createdById   String
+  createdAt     DateTime    @default(now())
+
+  project     Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy   User         @relation("VersionAuthor", fields: [createdById], references: [id], onDelete: Restrict)
+  /// A version referenced by a submission cannot be deleted (Restrict on Submission.version).
+  submissions Submission[]
+  /// Phase 7 (WP7-9): the run outcome attached to this hand-in version, if the learner chose one.
+  outcome     SubmissionOutcome?
+
+  @@unique([projectId, number])
+  @@index([projectId, kind])
+}
+
+/// Phase 7 (WP7-9, D7-8 (a), W9-4): the run outcome a learner attached to ONE immutable hand-in version (at most one per
+/// version; written once, with the version, never updated). Reported by the learner's device: the server checked its shape
+/// and bounds (contracts/runOutcome.ts) and computed the handed-in version's fingerprint itself. Not in reports or exports.
+model SubmissionOutcome {
+  versionId          String   @id
+  /// The validated attachment (≤ 16 KB): run date, status, repeatability, WP7-8 metrics, the run's project fingerprint.
+  document           Json
+  sizeBytes          Int
+  /// The server's own fingerprint of the handed-in version (from its stored copy, never from the client).
+  projectFingerprint String   @db.VarChar(16)
+  /// The run was made from this version: its fingerprint equals the server's. False: never shown as this version's outcome.
+  matches            Boolean
+  createdAt          DateTime @default(now())
+
+  version ProjectVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+}
+
+// ───────────────────────────── assignments ─────────────────────────────
+
+model Assignment {
+  id                String      @id
+  classId           String
+  /// Denormalized for tenant-scoped queries; kept consistent by the composite FK to Class(id, organizationId).
+  organizationId    String
+  title             String      @db.VarChar(120)
+  description       String?     @db.VarChar(2000)
+  projectType       ProjectType @default(programming)
+  templateProjectId String?
+  dueAt             DateTime?
+  createdById       String
+  revision          Int         @default(1)
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+  archivedAt        DateTime?
+
+  classroom       ClassRoom    @relation(fields: [classId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  createdBy       User         @relation("AssignmentAuthor", fields: [createdById], references: [id], onDelete: Restrict)
+  templateProject Project?     @relation("AssignmentTemplate", fields: [templateProjectId], references: [id], onDelete: SetNull)
+  projects        Project[]    @relation("AssignmentProjects")
+  submissions     Submission[]
+
+  @@unique([id, organizationId])
+  @@index([classId, createdAt(sort: Desc)])
+}
+
+/// One per (project, class): handing in again replaces it and points at the new submission version.
+model Submission {
+  id             String           @id
+  classId        String
+  organizationId String
+  assignmentId   String?
+  projectId      String
+  versionId      String
+  ownerId        String
+  status         SubmissionStatus @default(submitted)
+  feedback       String?          @db.VarChar(2000)
+  reviewedById   String?
+  reviewedAt     DateTime?
+  submittedAt    DateTime         @default(now())
+
+  classroom    ClassRoom      @relation(fields: [classId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  organization Organization   @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  assignment   Assignment?    @relation(fields: [assignmentId], references: [id], onDelete: SetNull)
+  project      Project        @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  version      ProjectVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  owner        User           @relation("SubmissionOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  reviewedBy   User?          @relation("SubmissionReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@unique([projectId, classId])
+  @@index([classId, submittedAt(sort: Desc)])
+  @@index([ownerId, submittedAt(sort: Desc)])
+  @@index([assignmentId])
+}
+
+// ───────────────────────────── learning progress ─────────────────────────────
+
+/// Best result per unit (progress-contract.md). Units are static client content, referenced by id.
+model LessonProgress {
+  userId      String
+  unitId      String   @db.VarChar(40)
+  completedAt DateTime
+  correct     Int
+  total       Int
+  mastery     Mastery
+  reflection  String?  @db.VarChar(2000)
+  attempts    Int      @default(1)
+  xp          Int
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, unitId])
+}
+
+/// Streak source. day is YYYY-MM-DD in the learner's time zone.
+model ActivityDay {
+  userId String
+  day    String @db.VarChar(10)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, day])
+}
+
+/// One canonical progress row per challenge (challenge-contract.md). projectKey = projectId or '' for guided challenges,
+/// so the unique key works without NULL semantics.
+model ChallengeProgress {
+  id                    String        @id
+  userId                String
+  area                  ChallengeArea
+  challengeId           String        @db.VarChar(60)
+  projectKey            String        @default("") @db.VarChar(80)
+  projectId             String?
+  attempts              Int           @default(0)
+  hintsShown            Int           @default(0)
+  secondsTried          Float         @default(0)
+  firstCompletedAt      DateTime?
+  /// The completion was migrated from a store that never recorded when it happened.
+  completionTimeUnknown Boolean       @default(false)
+  bestSeconds           Float?
+  bestScore             Float?
+  xpAwarded             Int           @default(0)
+  lastActivityAt        DateTime
+  revision              Int           @default(1)
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, area, challengeId, projectKey])
+  @@index([projectId])
+}
+
+// ChallengeAttempt — OPTIONAL, not in v1 (challenge-contract.md §3). Kept here as the agreed future shape:
+// model ChallengeAttempt {
+//   id         String   @id
+//   progressId String
+//   startedAt  DateTime
+//   endedAt    DateTime?
+//   seconds    Float?
+//   completed  Boolean  @default(false)
+//   goalsMet   String[]
+//   progress   ChallengeProgress @relation(fields: [progressId], references: [id], onDelete: Cascade)
+//   @@index([progressId, startedAt])
+// }
+
+/// Achievement definitions live in client code (ACHIEVEMENT_DEFINITIONS); only earned badges are stored. Never deleted.
+model UserAchievement {
+  userId   String
+  key      String   @db.VarChar(40)
+  earnedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, key])
+}
+
+// ───────────────────────────── AI ─────────────────────────────
+
+model Dataset {
+  id          String    @id
+  ownerId     String
+  name        String    @db.VarChar(40)
+  description String?   @db.VarChar(400)
+  columns     Json
+  rows        Json
+  label       String    @db.VarChar(40)
+  features    String[]
+  normalized  Json?
+  sizeBytes   Int
+  revision    Int       @default(1)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  owner       User         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  experiments Experiment[]
+
+  @@index([ownerId, updatedAt(sort: Desc)])
+}
+
+// DatasetVersion — DEFERRED: an Experiment keeps its own datasetSnapshot (ai-data-contract.md).
+
+model Experiment {
+  id              String   @id
+  ownerId         String
+  datasetId       String?
+  name            String   @db.VarChar(80)
+  datasetSnapshot Json
+  program         Json
+  modelType       String   @db.VarChar(24)
+  results         Json
+  accuracy        Float?
+  revision        Int      @default(1)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  owner   User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  dataset Dataset? @relation(fields: [datasetId], references: [id], onDelete: SetNull)
+
+  @@index([ownerId, updatedAt(sort: Desc)])
+}
+
+// ExperimentRun (RunRecord) — OPTIONAL, not in v1 (ai-data-contract.md).
+
+// ───────────────────────────── sync, idempotency, audit ─────────────────────────────
+
+/// Idempotency record of a pushed operation (sync-contract.md §3). Pruned after 30 days.
+model SyncOperation {
+  userId     String
+  opId       String     @db.VarChar(64)
+  deviceId   String     @db.VarChar(64)
+  entity     String     @db.VarChar(32)
+  entityId   String
+  action     SyncAction
+  result     Json
+  receivedAt DateTime   @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, opId])
+  @@index([receivedAt])
+}
+
+/// The change feed behind GET /sync/pull. seq is the cursor position. Scope columns decide visibility; at least one is set.
+/// Pruned after 30 days (older cursors get 410 cursor_expired).
+model SyncChange {
+  seq          BigInt     @id @default(autoincrement())
+  entity       String     @db.VarChar(32)
+  entityId     String
+  action       FeedAction
+  revision     Int?
+  scopeUserId  String?
+  scopeClassId String?
+  scopeOrgId   String?
+  at           DateTime   @default(now())
+
+  @@index([scopeUserId, seq])
+  @@index([scopeClassId, seq])
+  @@index([scopeOrgId, seq])
+  @@index([at])
+}
+
+/// One row (id = 1). prunedThroughSeq: every feed row with seq ≤ this was deleted by the retention job, so a cursor
+/// below it answers 410 cursor_expired — also once every row has been pruned and no minimum seq is left to compare with.
+model SyncFeedState {
+  id               Int       @id @default(1)
+  prunedThroughSeq BigInt    @default(0)
+  prunedAt         DateTime?
+}
+
+/// Idempotency-Key header for REST creates (api-conventions.md §3). Pruned after 24 h.
+model IdempotencyKey {
+  userId    String
+  key       String   @db.VarChar(64)
+  method    String   @db.VarChar(8)
+  path      String   @db.VarChar(200)
+  status    Int
+  response  Json
+  createdAt DateTime @default(now())
+
+  @@id([userId, key])
+  @@index([createdAt])
+}
+
+/// Append-only security log (security.md). No content, no secrets.
+model AuditEvent {
+  id              String   @id
+  actorId         String?
+  action          String   @db.VarChar(60)
+  entity          String   @db.VarChar(32)
+  entityId        String?
+  /// The other record the action concerns, e.g. the class a learner joined (Phase 5.3 WP-1). Its type is fixed by the
+  /// action (LIFECYCLE_EVENTS in audit.service.ts). Null for events that have none and for rows written before WP-1.
+  relatedEntityId String?
+  organizationId  String?
+  ipHash          String?  @db.VarChar(64)
+  at              DateTime @default(now())
+  /// Phase 5.5 (D5.5-15): written ONLY by `audit.exported`, with the fixed id-free shape
+  /// { v: 1, from, to, timeZone, filters: { category, action, actor, subject } }. Null for every other action.
+  details         Json?
+
+  // Phase 5.5 WP-3 (D5.5-10): a database trigger (migration 20261109100000_audit_event_append_only) rejects ordinary
+  // UPDATE and DELETE of these rows. Prisma does not model triggers; it exists only through that migration.
+  @@index([organizationId, at])
+  @@index([actorId, at])
+}
+
+// ───────────────────────────── hardware — DEFERRED ─────────────────────────────
+// HardwareDevice, DeviceRegistration, FirmwareVersion, DeviceCapability: boundary only (hardware-boundary.md §5).
+// No tables until the hardware phase.

@@ -1,0 +1,550 @@
+{
+  "challenges": {
+    "ai": {
+      "teach-fruit": 20,
+      "student-performance": 25,
+      "find-missing": 30,
+      "compare-algorithms": 25,
+      "improve-classifier": 30,
+      "explore-overfitting": 35,
+      "weather-patterns": 25
+    },
+    "iot": {
+      "led-on": 20,
+      "read-temperature": 25,
+      "smart-light": 30,
+      "motion-alarm": 30,
+      "smart-fan": 40,
+      "smart-irrigation": 50,
+      "classroom-monitoring": 50,
+      "temperature-dashboard": 50,
+      "remote-led": 50,
+      "smart-farm-full": 80,
+      "smart-home-full": 80,
+      "weather-station": 80,
+      "smart-city-system": 90
+    },
+    "robotics": {
+      "drive-and-turn": 20,
+      "avoid-obstacle": 35,
+      "follow-line": 50
+    }
+  },
+  "units": {
+    "AI-N-U1": {
+      "grade": "N",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-N-U2": {
+      "grade": "N",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-N-U3": {
+      "grade": "N",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-N-U4": {
+      "grade": "N",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-N-U5": {
+      "grade": "N",
+      "capstone": false,
+      "responsibleAi": true
+    },
+    "AI-N-U6": {
+      "grade": "N",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G1-U1": {
+      "grade": "G1",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G1-U2": {
+      "grade": "G1",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G1-U3": {
+      "grade": "G1",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G1-U4": {
+      "grade": "G1",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G1-U5": {
+      "grade": "G1",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G1-U6": {
+      "grade": "G1",
+      "capstone": false,
+      "responsibleAi": true
+    },
+    "AI-G2-U1": {
+      "grade": "G2",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G2-U2": {
+      "grade": "G2",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G2-U3": {
+      "grade": "G2",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G2-U4": {
+      "grade": "G2",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G2-U5": {
+      "grade": "G2",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G2-U6": {
+      "grade": "G2",
+      "capstone": false,
+      "responsibleAi": true
+    },
+    "AI-G3-U1": {
+      "grade": "G3",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G3-U2": {
+      "grade": "G3",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G3-U3": {
+      "grade": "G3",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G3-U4": {
+      "grade": "G3",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G3-U5": {
+      "grade": "G3",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G3-U6": {
+      "grade": "G3",
+      "capstone": false,
+      "responsibleAi": true
+    },
+    "AI-G4-U1": {
+      "grade": "G4",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G4-U2": {
+      "grade": "G4",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G4-U3": {
+      "grade": "G4",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G4-U4": {
+      "grade": "G4",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G4-U5": {
+      "grade": "G4",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G4-U6": {
+      "grade": "G4",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G5-U1": {
+      "grade": "G5",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G5-U2": {
+      "grade": "G5",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G5-U3": {
+      "grade": "G5",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G5-U4": {
+      "grade": "G5",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G5-U5": {
+      "grade": "G5",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G5-U6": {
+      "grade": "G5",
+      "capstone": false,
+      "responsibleAi": true
+    },
+    "AI-G6-U1": {
+      "grade": "G6",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G6-U2": {
+      "grade": "G6",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G6-U3": {
+      "grade": "G6",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G6-U4": {
+      "grade": "G6",
+      "capstone": false,
+      "responsibleAi": true
+    },
+    "AI-G6-U5": {
+      "grade": "G6",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G6-U6": {
+      "grade": "G6",
+      "capstone": true,
+      "responsibleAi": true
+    },
+    "AI-G7-U1": {
+      "grade": "G7",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G7-U2": {
+      "grade": "G7",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G7-U3": {
+      "grade": "G7",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G7-U4": {
+      "grade": "G7",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G7-U5": {
+      "grade": "G7",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G7-U6": {
+      "grade": "G7",
+      "capstone": false,
+      "responsibleAi": true
+    },
+    "AI-G8-U1": {
+      "grade": "G8",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G8-U2": {
+      "grade": "G8",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G8-U3": {
+      "grade": "G8",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G8-U4": {
+      "grade": "G8",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G8-U5": {
+      "grade": "G8",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G8-U6": {
+      "grade": "G8",
+      "capstone": true,
+      "responsibleAi": true
+    },
+    "AI-G9-U1": {
+      "grade": "G9",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G9-U2": {
+      "grade": "G9",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G9-U3": {
+      "grade": "G9",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G9-U4": {
+      "grade": "G9",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G9-U5": {
+      "grade": "G9",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G9-U6": {
+      "grade": "G9",
+      "capstone": false,
+      "responsibleAi": true
+    },
+    "AI-G10-U1": {
+      "grade": "G10",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G10-U2": {
+      "grade": "G10",
+      "capstone": false,
+      "responsibleAi": true
+    },
+    "AI-G10-U3": {
+      "grade": "G10",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G10-U4": {
+      "grade": "G10",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G10-U5": {
+      "grade": "G10",
+      "capstone": false,
+      "responsibleAi": true
+    },
+    "AI-G10-U6": {
+      "grade": "G10",
+      "capstone": true,
+      "responsibleAi": true
+    },
+    "AI-G11-U1": {
+      "grade": "G11",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G11-U2": {
+      "grade": "G11",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G11-U3": {
+      "grade": "G11",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G11-U4": {
+      "grade": "G11",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G11-U5": {
+      "grade": "G11",
+      "capstone": false,
+      "responsibleAi": true
+    },
+    "AI-G11-U6": {
+      "grade": "G11",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G12-U1": {
+      "grade": "G12",
+      "capstone": false,
+      "responsibleAi": true
+    },
+    "AI-G12-U2": {
+      "grade": "G12",
+      "capstone": false,
+      "responsibleAi": false
+    },
+    "AI-G12-U3": {
+      "grade": "G12",
+      "capstone": false,
+      "responsibleAi": true
+    },
+    "AI-G12-U4": {
+      "grade": "G12",
+      "capstone": false,
+      "responsibleAi": true
+    },
+    "AI-G12-U5": {
+      "grade": "G12",
+      "capstone": false,
+      "responsibleAi": true
+    },
+    "AI-G12-U6": {
+      "grade": "G12",
+      "capstone": true,
+      "responsibleAi": true
+    }
+  },
+  "achievements": [
+    {
+      "key": "htmlExplorer",
+      "rule": {
+        "kind": "visitedEditor"
+      }
+    },
+    {
+      "key": "firstProject",
+      "rule": {
+        "kind": "project",
+        "check": "any"
+      }
+    },
+    {
+      "key": "firstWebpage",
+      "rule": {
+        "kind": "project",
+        "check": "components"
+      }
+    },
+    {
+      "key": "cssDesigner",
+      "rule": {
+        "kind": "project",
+        "check": "styled"
+      }
+    },
+    {
+      "key": "layoutBuilder",
+      "rule": {
+        "kind": "project",
+        "check": "layout"
+      }
+    },
+    {
+      "key": "jsStarter",
+      "rule": {
+        "kind": "project",
+        "check": "events"
+      }
+    },
+    {
+      "key": "firstLesson",
+      "rule": {
+        "kind": "lessonsCompleted",
+        "count": 1
+      }
+    },
+    {
+      "key": "fiveLessons",
+      "rule": {
+        "kind": "lessonsCompleted",
+        "count": 5
+      }
+    },
+    {
+      "key": "tenLessons",
+      "rule": {
+        "kind": "lessonsCompleted",
+        "count": 10
+      }
+    },
+    {
+      "key": "perfectScore",
+      "rule": {
+        "kind": "perfectLessons",
+        "count": 1
+      }
+    },
+    {
+      "key": "sharpThinker",
+      "rule": {
+        "kind": "perfectLessons",
+        "count": 5
+      }
+    },
+    {
+      "key": "streak",
+      "rule": {
+        "kind": "streak",
+        "days": 5
+      }
+    },
+    {
+      "key": "sevenDayStreak",
+      "rule": {
+        "kind": "streak",
+        "days": 7
+      }
+    },
+    {
+      "key": "courseFinisher",
+      "rule": {
+        "kind": "gradeComplete"
+      }
+    },
+    {
+      "key": "responsibleAI",
+      "rule": {
+        "kind": "responsibleAiLessons",
+        "count": 3
+      }
+    },
+    {
+      "key": "capstoneBuilder",
+      "rule": {
+        "kind": "capstone"
+      }
+    },
+    {
+      "key": "aiExplorer",
+      "rule": {
+        "kind": "aiChallenges",
+        "count": 1
+      }
+    },
+    {
+      "key": "aiScientist",
+      "rule": {
+        "kind": "aiChallenges",
+        "count": 3
+      }
+    }
+  ]
+}

@@ -1,0 +1,200 @@
+{
+ "v3": {
+  "kind": "combined",
+  "v": 1,
+  "parts": {},
+  "definition": {
+   "schemaVersion": 3,
+   "modules": [
+    "web",
+    "iot",
+    "robotics"
+   ],
+   "connections": [
+    {
+     "id": "v2-rule",
+     "from": {
+      "type": "iot.sensor.changed"
+     },
+     "to": {
+      "target": "robotics",
+      "type": "robot.stop",
+      "payload": {}
+     },
+     "label": "When an IoT sensor changes, stop the robot.",
+     "andThen": [
+      {
+       "target": "robotics",
+       "type": "robot.turn",
+       "payload": {
+        "direction": "left"
+       }
+      }
+     ],
+     "also": [
+      {
+       "value": "iot:soil",
+       "below": 30
+      }
+     ]
+    }
+   ],
+   "iot": {
+    "project": {
+     "version": 1,
+     "name": "IoT devices",
+     "devices": [
+      {
+       "id": "dev-mwi9oug21",
+       "name": "Field board",
+       "kind": "microcontroller",
+       "connected": true,
+       "status": "online",
+       "sensors": [
+        {
+         "id": "sen-mwi9oug32",
+         "type": "soil",
+         "value": 50
+        }
+       ],
+       "actuators": [
+        {
+         "id": "act-mwi9oug43",
+         "type": "pump",
+         "state": {
+          "on": false,
+          "level": 100,
+          "angle": 90,
+          "tone": 0
+         }
+        }
+       ]
+      },
+      {
+       "id": "dev-mwi9oug54",
+       "name": "Barn board",
+       "kind": "microcontroller",
+       "connected": true,
+       "status": "online",
+       "sensors": [
+        {
+         "id": "sen-mwi9oug55",
+         "type": "soil",
+         "value": 50
+        }
+       ],
+       "actuators": []
+      }
+     ],
+     "conditions": {
+      "temperature": 25,
+      "humidity": 55,
+      "light": 60,
+      "motion": false,
+      "distance": 120,
+      "soil": 50,
+      "gas": 80,
+      "water": 70,
+      "button": false
+     },
+     "mode": "manual",
+     "feedback": true,
+     "topics": []
+    },
+    "world": [
+     {
+      "id": "field-dries",
+      "type": "drift",
+      "condition": "soil",
+      "perSecond": -1,
+      "zone": "field"
+     }
+    ]
+   },
+   "robotics": {
+    "environment": "farm",
+    "start": {
+     "x": 200,
+     "y": 200,
+     "rotation": 180
+    },
+    "driver": "simulation"
+   },
+   "brief": {
+    "description": "Water the field",
+    "objectives": [
+     "Measure",
+     "Water"
+    ],
+    "category": "environment"
+   },
+   "world": {
+    "zones": [
+     {
+      "id": "field",
+      "name": "Field",
+      "conditions": {
+       "soil": 30
+      },
+      "devices": [
+       "dev-mwi9oug21"
+      ],
+      "region": {
+       "x": 40,
+       "y": 260,
+       "width": 80,
+       "height": 60
+      }
+     },
+     {
+      "id": "barn",
+      "name": "Barn",
+      "conditions": {
+       "soil": 60
+      },
+      "devices": [
+       "dev-mwi9oug54"
+      ]
+     }
+    ],
+    "robotTool": {
+     "name": "Watering can",
+     "condition": "soil",
+     "perSecond": 5,
+     "activeFromAngle": 150
+    }
+   }
+  },
+  "page": {
+   "id": "root",
+   "type": "root",
+   "name": "Page",
+   "properties": {},
+   "styles": {
+    "desktop": {}
+   },
+   "events": [],
+   "children": [
+    {
+     "id": "c_mwi9ougg_1",
+     "type": "heading",
+     "name": "Heading",
+     "properties": {
+      "text": "Farm",
+      "tag": "h2",
+      "elementId": "title"
+     },
+     "styles": {
+      "desktop": {
+       "fontSize": "28px",
+       "fontWeight": "700",
+       "color": "#2B2438",
+       "margin": "0"
+      }
+     },
+     "events": []
+    }
+   ]
+  }
+ }
+}

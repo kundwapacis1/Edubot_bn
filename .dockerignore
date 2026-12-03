@@ -1,0 +1,13 @@
+# Keep the build context small and secret-free.
+node_modules
+dist
+.pgdata
+coverage
+*.log
+# Secrets and local configuration never enter an image (the templates may).
+.env
+.env.*
+!.env.example
+!.env.test.example
+Dockerfile
+.dockerignore
