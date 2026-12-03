@@ -166,4 +166,5 @@ deletes. Both use `DATABASE_URL` from `.env` — point it at the database you me
 * Achievement rules the server cannot evaluate (they read page content) are accepted as audited claims; challenge
   completions are client-judged and capped by the catalog. This is bounded trust, not anti-cheat.
 #   E d u b o t _ b n  
+ #   E d u b o t _ b n  
  
