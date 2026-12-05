@@ -187,13 +187,24 @@ describe('sync feed and push-answer retention (30 days)', () => {
     const spy = jest.spyOn(t.prisma.syncOperation, 'deleteMany').mockRejectedValueOnce(new Error('database went away'))
     try {
       const report = await retention.runOnce()
-      expect(report.failed).toEqual([{ step: 'syncOperations', error: 'database went away' }])
+      expect(report.failed).toEqual([{ step: 'syncOperations', error: 'Error' }])
       expect(report.syncFeed!.deleted).toBe(1)
       expect(report.idempotencyKeys).toBeDefined()
     } finally {
       spy.mockRestore()
     }
     expect((await retention.runOnce()).syncOperations!.deleted).toBe(1) // the next run catches up
+  })
+
+  test('empty error messages still produce a useful safe error identifier', async () => {
+    const spy = jest.spyOn(t.prisma.syncOperation, 'deleteMany').mockRejectedValueOnce(Object.assign(new Error('secret-bearing database detail'), { code: 'P2021' }))
+    try {
+      const report = await retention.runOnce()
+      expect(report.failed).toEqual([{ step: 'syncOperations', error: 'Error (P2021)' }])
+      expect(JSON.stringify(report)).not.toContain('secret-bearing database detail')
+    } finally {
+      spy.mockRestore()
+    }
   })
 })
 

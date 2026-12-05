@@ -18,7 +18,7 @@
     "prisma:deploy": "prisma migrate deploy",
     "openapi": "npm run build && node dist/openapi.js",
     "retention": "npm run build && node dist/retention-cli.js",
-    "test": "jest --runInBand"
+    "test": "node test/run-tests.mjs"
   },
   "dependencies": {
     "@nestjs/common": "^11.2.7",

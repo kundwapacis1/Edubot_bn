@@ -3,6 +3,7 @@
 // Messages are safe to show a learner. Nothing internal (stack, SQL, other tenants) is ever returned.
 import { ArgumentsHost, Catch, HttpException, HttpStatus, Logger, type ExceptionFilter } from '@nestjs/common'
 import type { Request, Response } from 'express'
+import { safeErrorInfo } from './safe-error'
 
 export class ApiError extends HttpException {
   readonly code: string
@@ -59,7 +60,7 @@ export class ErrorFilter implements ExceptionFilter {
       res.status(400).json({ error: { code: 'invalid_json', message: 'The request is not valid JSON.', requestId } })
       return
     }
-    this.log.error(`[${requestId}] unexpected error`, exception instanceof Error ? exception.stack : String(exception))
+    this.log.error(`[${requestId}] unexpected error ${JSON.stringify(safeErrorInfo(exception))}`)
     res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({ error: { code: 'internal', message: 'Something went wrong on our side. Please try again.', requestId } })
   }
 }

@@ -6,6 +6,7 @@ import type { Prisma } from '@prisma/client'
 import { createHash } from 'node:crypto'
 import { PrismaService } from '../prisma/prisma.service'
 import { newId } from '../common/util'
+import { safeErrorInfo } from '../common/safe-error'
 
 /**
  * Learner and class lifecycle events (Phase 5.3 WP-1). Each action has a fixed primary subject (`entity`, id in
@@ -64,7 +65,7 @@ export class AuditService {
       })
     } catch (err) {
       // Auditing must never break the action itself; the failure is logged for operators.
-      this.log.error('could not write an audit event', err instanceof Error ? err.message : String(err))
+      this.log.error(`could not write an audit event ${JSON.stringify(safeErrorInfo(err))}`)
     }
   }
 

@@ -4,6 +4,7 @@
 // are refused; nothing is stored as less than it was.
 //
 // The fixtures are what the real client writes: generated from the frontend Phase 6 builders (test/fixtures).
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from '@jest/globals'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'

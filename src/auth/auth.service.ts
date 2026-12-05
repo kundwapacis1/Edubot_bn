@@ -1,9 +1,10 @@
 // Sessions: a short-lived access token (JWT: sub + sid only) and a rotating refresh token (random, stored as a hash).
 // Rotation replaces the session row; presenting an already-rotated refresh token is treated as theft and revokes the
 // whole family (every session descended from the same sign-in).
-import { Inject, Injectable } from '@nestjs/common'
+import { Inject, Injectable, Logger } from '@nestjs/common'
 import { JwtService } from '@nestjs/jwt'
 import type { User } from '@prisma/client'
+import { Prisma } from '@prisma/client'
 import { createHash, randomBytes } from 'node:crypto'
 import { CONFIG, type AppConfig } from '../config/config'
 import { PrismaService } from '../prisma/prisma.service'
@@ -12,6 +13,7 @@ import { ApiError, conflict, notFound, unauthenticated } from '../common/errors'
 import { currentLearnerWhere } from '../common/lifecycle'
 import { AttemptLimiter } from '../common/rateLimit'
 import { newId } from '../common/util'
+import { safeErrorInfo } from '../common/safe-error'
 import { CredentialsService } from './credentials.service'
 import type { ClassLoginDto, LoginDto, RegisterDto } from './auth.dto'
 
@@ -56,6 +58,7 @@ export const CLASS_ATTEMPTS_PER_MINUTE = 30
 @Injectable()
 export class AuthService {
   private readonly attempts = new AttemptLimiter()
+  private readonly log = new Logger('Auth')
 
   constructor(
     private readonly prisma: PrismaService,
@@ -65,22 +68,61 @@ export class AuthService {
     @Inject(CONFIG) private readonly config: AppConfig,
   ) {}
 
-  async register(dto: RegisterDto, ip?: string): Promise<IssuedSession> {
+  async register(dto: RegisterDto, ip?: string, requestId?: string): Promise<IssuedSession> {
     const email = dto.email?.trim().toLowerCase() || null
     const username = dto.username?.trim().toLowerCase() || null
     if (!email && !username) throw conflict('login_required', 'Choose an email address or a username to sign in with.')
-    const taken = await this.prisma.user.findFirst({ where: { OR: [...(email ? [{ email }] : []), ...(username ? [{ username }] : [])] } })
-    // One message for either clash, so the endpoint does not reveal which accounts exist.
-    if (taken) throw conflict('already_exists', 'That email or username is already used.')
-    const user = await this.prisma.user.create({
-      data: {
-        id: newId('user'), displayName: dto.displayName.trim(), email, username, role: dto.role, locale: dto.locale ?? null,
-        color: COLORS[Math.floor(Math.random() * COLORS.length)],
-      },
-    })
-    await this.credentials.set(user.id, 'password', dto.password)
-    await this.audit.record({ actorId: user.id, action: 'user.registered', entity: 'user', entityId: user.id, ip })
-    return this.issue(user)
+    let stage = 'duplicate_lookup'
+    try {
+      const taken = await this.prisma.user.findFirst({ where: { OR: [...(email ? [{ email }] : []), ...(username ? [{ username }] : [])] } })
+      // One message for either clash, so the endpoint does not reveal which accounts exist.
+      if (taken) throw conflict('already_exists', 'That email or username is already used.')
+      const userId = newId('user')
+      const sessionId = newId('ses')
+      const familyId = newId('fam')
+      const refreshToken = randomBytes(48).toString('base64url')
+      const refreshExpiresAt = new Date(Date.now() + this.config.refreshTokenTtlDays * 86_400_000)
+      stage = 'password_hash'
+      const passwordHash = await this.credentials.hash(dto.password)
+      // Sign before opening the transaction: if token creation fails, no account rows are committed.
+      stage = 'access_token_sign'
+      const accessToken = await this.jwt.signAsync({ sub: userId, sid: sessionId }, { expiresIn: this.config.accessTokenTtlSeconds })
+      const expiresAt = new Date(Date.now() + this.config.accessTokenTtlSeconds * 1000).toISOString()
+      const user = await this.prisma.$transaction(async (tx) => {
+        let created: User
+        stage = 'user_insert'
+        try {
+          created = await tx.user.create({
+            data: {
+              id: userId, displayName: dto.displayName.trim(), email, username, role: dto.role, locale: dto.locale ?? null,
+              color: COLORS[Math.floor(Math.random() * COLORS.length)],
+            },
+          })
+        } catch (err) {
+          // The preflight lookup cannot prevent concurrent duplicates; preserve the unique constraint as authority.
+          if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+          this.log.warn(JSON.stringify({ event: 'auth.register.duplicate_race', requestId: requestId ?? null, error: safeErrorInfo(err) }))
+            throw conflict('already_exists', 'That email or username is already used.')
+          }
+          throw err
+        }
+        stage = 'credential_insert'
+        await tx.credential.create({ data: { id: newId('cred'), userId, kind: 'password', hash: passwordHash } })
+        stage = 'session_insert'
+        await tx.session.create({
+          data: { id: sessionId, userId, familyId, refreshTokenHash: sha256(refreshToken), expiresAt: refreshExpiresAt },
+        })
+        return created
+      })
+      stage = 'audit_record'
+      await this.audit.record({ actorId: user.id, action: 'user.registered', entity: 'user', entityId: user.id, ip })
+      return { user: publicUser(user), accessToken, expiresAt, refreshToken, refreshExpiresAt }
+    } catch (err) {
+      if (!(err instanceof ApiError)) {
+        this.log.error(JSON.stringify({ event: 'auth.register.failed', requestId: requestId ?? null, stage, error: safeErrorInfo(err) }))
+      }
+      throw err
+    }
   }
 
   async login(dto: LoginDto, ip?: string): Promise<IssuedSession> {

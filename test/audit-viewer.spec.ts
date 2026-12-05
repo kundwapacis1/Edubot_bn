@@ -1,7 +1,7 @@
 // Phase 5.5 — the organization audit viewer (plan revision 4): authorization (D5.5-1, D5.5-4), isolation, the positive
 // allow-list (D5.5-5, D5.5-6), platform-staff labels (D5.5-8), filters, keyset paging, detail, the coverage fixes
 // (P1, P3, N1, N3; D5.5-7), the CSV export and its `audit.exported` event (D5.5-9, D5.5-15) and the append-only trigger
-// (D5.5-10). Runs on edubot_test only (global-setup refuses any other database).
+// (D5.5-10). Runs only on the temporary local test database created by the test runner.
 import { AuditService } from '../src/audit/audit.service'
 import { register, school, student, testApp, wipe, type Account, type TestApp } from './helpers'
 import { A, asUser, platformAdmin, todayUtc } from './reports-fixture'

@@ -31,8 +31,8 @@ export class AuthController {
   @Public()
   @RateLimit(5, 3_600_000)
   @Post('register')
-  async register(@Body() dto: RegisterDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    return this.send(res, await this.auth.register(dto, req.ip))
+  async register(@Body() dto: RegisterDto, @Req() req: Request & { requestId?: string }, @Res({ passthrough: true }) res: Response) {
+    return this.send(res, await this.auth.register(dto, req.ip, req.requestId))
   }
 
   @Public()

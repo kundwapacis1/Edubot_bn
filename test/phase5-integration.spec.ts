@@ -2,7 +2,7 @@
 // real API, with fictional people only, checking that management, lifecycle, reports and the audit log agree with each
 // other at every step, and that the combined authorization boundaries hold (teacher ≠ admin, platform oversight
 // aggregate-only and without audit access, learners and other organizations refused, membership changes take effect).
-// Runs on edubot_test only (global-setup refuses any other database).
+// Runs only on the temporary local test database created by the test runner.
 import { register, student, testApp, wipe, type Account, type TestApp } from './helpers'
 import { asUser, platformAdmin } from './reports-fixture'
 

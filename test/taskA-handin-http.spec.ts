@@ -1,8 +1,8 @@
 // Phase 7 — Task A (§16.17, §18.31, §18.32 of docs/architecture/phase-7-plan.md): the WP7-9 hand-in over HTTP with both
 // project fingerprint specifications. The outcome's `v` is its schema version; each schema version names its `project`
 // specification (v 1 = PF1, v 2 = PF2). The server computes ITS fingerprint of its own stored, immutable copy under that
-// specification; a claim is never proof. Runs against edubot_test (helpers.ts and global-setup.ts refuse any other
-// database). With TASKA_EVIDENCE set, every request and response is written there as evidence.
+// specification; a claim is never proof. Runs against the temporary local test database created by the test runner.
+// With TASKA_EVIDENCE set, every request and response is written there as evidence.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { HAND_IN_OUTCOME_MAX_BYTES, projectFingerprintOf } from '../src/contracts/runOutcome'
@@ -18,7 +18,7 @@ const copy = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T
 let t: TestApp
 const evidence: { step: string; request: { method: string; path: string; as: string; body?: unknown }; response: { status: number; body: unknown } }[] = []
 beforeAll(async () => {
-  expect(process.env.DATABASE_URL ?? '').toMatch(/\/edubot_test(\?|$)/) // the authorized test database, and no other
+  expect(process.env.DATABASE_URL ?? '').toMatch(/\/(?:edubot_test|edubot_[0-9]+_[a-f0-9]+_test)(?:\?|$)/) // a dedicated local test database
   t = await testApp()
 })
 afterAll(async () => {

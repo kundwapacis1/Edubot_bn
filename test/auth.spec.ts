@@ -64,6 +64,36 @@ describe('sign-in with a password', () => {
     expect(r.status).toBe(409)
   })
 
+  test('concurrent duplicate registrations are a conflict, not an internal error', async () => {
+    const payload = { displayName: 'Racing account', username: 'racing', password: PASSWORD, role: 'student' }
+    const responses = await Promise.all([
+      t.http().post(`${A}/auth/register`).send(payload),
+      t.http().post(`${A}/auth/register`).send(payload),
+    ])
+    expect(responses.map((r) => r.status).sort()).toEqual([201, 409])
+    expect(responses.find((r) => r.status === 409)?.body.error.code).toBe('already_exists')
+    expect(await t.prisma.user.count({ where: { username: 'racing' } })).toBe(1)
+  })
+
+  test('a transaction failure after account inserts rolls back user, credential, and session', async () => {
+    const transact = t.prisma.$transaction.bind(t.prisma)
+    const spy = jest.spyOn(t.prisma, '$transaction').mockImplementationOnce(((callback: any, options?: any) =>
+      transact(async (tx) => {
+        await callback(tx)
+        throw new Error('simulated commit failure')
+      }, options)) as any)
+    try {
+      const r = await t.http().post(`${A}/auth/register`).send({ displayName: 'Rollback', username: 'rollback', password: PASSWORD, role: 'student' })
+      expect(r.status).toBe(500)
+      expect(r.body.error).toMatchObject({ code: 'internal', message: 'Something went wrong on our side. Please try again.' })
+      expect(await t.prisma.user.count({ where: { username: 'rollback' } })).toBe(0)
+      expect(await t.prisma.credential.count()).toBe(0)
+      expect(await t.prisma.session.count()).toBe(0)
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
   test('a body cannot choose a role the endpoint does not offer, or smuggle fields', async () => {
     const admin = await t.http().post(`${A}/auth/register`).send({ displayName: 'x', username: 'evil', password: PASSWORD, role: 'platform_admin' })
     expect(admin.status).toBe(400)
@@ -119,9 +149,16 @@ describe('tokens and sessions', () => {
 describe('classroom sign-in (teacher-created learners, ADR-018)', () => {
   async function classroom() {
     const s = await school(t)
+    const teacherSession = await t.prisma.session.findFirst({ where: { userId: s.teacher.id } })
+    expect(teacherSession).not.toBeNull()
+    const me = await t.http().get(`${A}/users/me`).set(s.teacher.auth)
+    expect([me.status, me.body]).toEqual([200, expect.any(Object)])
+    expect(s.cls).toHaveProperty('id')
+    expect(s.cls.joinCode).toEqual(expect.any(String))
     const created = await t.http().post(`${A}/classes/${s.cls.id}/students`).set(s.teacher.auth).send({ learners: [{ displayName: 'Keza M' }, { displayName: 'Amani' }] })
     expect(created.status).toBe(201)
-    await t.http().patch(`${A}/classes/${s.cls.id}`).set(s.teacher.auth).send({ classroomSignInEnabled: true })
+    const settings = await t.http().patch(`${A}/classes/${s.cls.id}`).set(s.teacher.auth).send({ classroomSignInEnabled: true })
+    expect(settings.status).toBe(200)
     return { ...s, learners: created.body.created as { user: { id: string; username: string; displayName: string }; oneTimeCredential: string }[] }
   }
 
