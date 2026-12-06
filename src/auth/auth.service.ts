@@ -119,7 +119,7 @@ export class AuthService {
       return { user: publicUser(user), accessToken, expiresAt, refreshToken, refreshExpiresAt }
     } catch (err) {
       if (!(err instanceof ApiError)) {
-        this.log.error(JSON.stringify({ event: 'auth.register.failed', requestId: requestId ?? null, stage, error: safeErrorInfo(err) }))
+        this.log.error(JSON.stringify({ event: 'auth.register.failed', requestId: requestId ?? null, stage, error: safeErrorInfo(err, { stack: true }) }))
       }
       throw err
     }

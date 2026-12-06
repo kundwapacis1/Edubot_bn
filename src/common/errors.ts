@@ -3,7 +3,13 @@
 // Messages are safe to show a learner. Nothing internal (stack, SQL, other tenants) is ever returned.
 import { ArgumentsHost, Catch, HttpException, HttpStatus, Logger, type ExceptionFilter } from '@nestjs/common'
 import type { Request, Response } from 'express'
-import { safeErrorInfo } from './safe-error'
+import { DATABASE_UNAVAILABLE_CODES, safeErrorInfo } from './safe-error'
+
+/** The matched route pattern (`/api/v1/classes/:id`), never the concrete URL, which can carry codes or ids in its query. */
+const routeOf = (req: Request): string => {
+  const path = (req as Request & { route?: { path?: unknown } }).route?.path
+  return typeof path === 'string' ? `${req.baseUrl ?? ''}${path}` : 'unmatched'
+}
 
 export class ApiError extends HttpException {
   readonly code: string
@@ -60,7 +66,15 @@ export class ErrorFilter implements ExceptionFilter {
       res.status(400).json({ error: { code: 'invalid_json', message: 'The request is not valid JSON.', requestId } })
       return
     }
-    this.log.error(`[${requestId}] unexpected error ${JSON.stringify(safeErrorInfo(exception))}`)
+    // Safe details only (code, table/column, SQLSTATE, fixed hint, code locations): enough to tell a missing table from a
+    // refused permission or an unreachable database, without the message (which can quote request data).
+    const info = safeErrorInfo(exception, { stack: true })
+    this.log.error(`[${requestId}] unexpected error ${JSON.stringify({ method: req.method, route: routeOf(req), error: info })}`)
+    // The database being unreachable or out of connections is temporary: say so (503) instead of a generic failure.
+    if (info.code && DATABASE_UNAVAILABLE_CODES.has(info.code)) {
+      res.status(HttpStatus.SERVICE_UNAVAILABLE).json({ error: { code: 'unavailable', message: 'The service is busy or briefly unavailable. Please try again in a moment.', requestId } })
+      return
+    }
     res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({ error: { code: 'internal', message: 'Something went wrong on our side. Please try again.', requestId } })
   }
 }

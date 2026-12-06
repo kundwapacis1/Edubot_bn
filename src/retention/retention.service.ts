@@ -14,7 +14,7 @@
 import { Global, Injectable, Logger, Module, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common'
 import { loadConfig } from '../config/config'
 import { PrismaService } from '../prisma/prisma.service'
-import { safeErrorLabel } from '../common/safe-error'
+import { safeErrorInfo, safeErrorLabel } from '../common/safe-error'
 
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
@@ -73,8 +73,10 @@ export class RetentionService implements OnApplicationBootstrap, OnModuleDestroy
       try {
         report[name] = await fn()
       } catch (err) {
-        // One failing step never stops the others; the next run tries again.
+        // One failing step never stops the others; the next run tries again. The report keeps a short label; the
+        // operator log gets the safe details (code, table/column, SQLSTATE, hint, code locations), never the message.
         report.failed.push({ step: name, error: safeErrorLabel(err) })
+        this.log.error(JSON.stringify({ event: 'retention.step_failed', step: name, dryRun, error: safeErrorInfo(err, { stack: true }) }))
       }
     }
     await step('syncFeed', () => this.pruneSyncFeed(now, dryRun))

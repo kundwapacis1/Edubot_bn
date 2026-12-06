@@ -65,7 +65,7 @@ export class AuditService {
       })
     } catch (err) {
       // Auditing must never break the action itself; the failure is logged for operators.
-      this.log.error(`could not write an audit event ${JSON.stringify(safeErrorInfo(err))}`)
+      this.log.error(`could not write an audit event ${JSON.stringify(safeErrorInfo(err, { stack: true }))}`)
     }
   }
 
